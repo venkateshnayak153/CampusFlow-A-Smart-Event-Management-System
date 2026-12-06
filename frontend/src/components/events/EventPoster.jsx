@@ -1,0 +1,17 @@
+import { useState } from 'react'
+import { Box } from '@mui/material'
+import { CalendarDays } from 'lucide-react'
+
+/** Shows the poster, or a neutral placeholder when there is none or it fails to load. */
+export default function EventPoster({ event, height = 160 }) {
+  const [broken, setBroken] = useState(false)
+  if (event.posterUrl && !broken) {
+    return <Box component="img" src={event.posterUrl} alt={`${event.title} poster`} onError={() => setBroken(true)}
+      sx={{ width: '100%', height, objectFit: 'cover', display: 'block' }} />
+  }
+  return (
+    <Box aria-hidden sx={{ height, display: 'grid', placeItems: 'center', bgcolor: 'action.hover', color: 'primary.main' }}>
+      <CalendarDays size={44} strokeWidth={1.4} />
+    </Box>
+  )
+}

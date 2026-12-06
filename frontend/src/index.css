@@ -1,0 +1,22 @@
+html { scroll-behavior: smooth; }
+body { min-width: 320px; }
+img { max-width: 100%; }
+
+.cf-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+.cf-stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); }
+.cf-two { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cf-split { display: grid; gap: 24px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+.cf-form { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cf-form > .cf-full { grid-column: 1 / -1; }
+.cf-card-hover { transition: transform .18s ease, box-shadow .18s ease; }
+.cf-card-hover:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(15, 23, 42, .12); }
+
+@media (max-width: 900px) {
+  .cf-two, .cf-split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .cf-form { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
+}
