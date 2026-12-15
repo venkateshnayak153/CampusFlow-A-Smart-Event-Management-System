@@ -6,6 +6,7 @@ import venueRoutes from './venue.routes.js';
 import eventRoutes from './event.routes.js';
 import userRoutes from './user.routes.js';
 import adminRoutes from './admin.routes.js';
+import approvalRoutes from './approval.routes.js';
 
 const apiRouter = Router();
 
@@ -19,5 +20,6 @@ apiRouter.use('/clubs', clubRoutes);
 apiRouter.use('/venues', venueRoutes);
 apiRouter.use('/events', eventRoutes);
 apiRouter.use('/admin', adminRoutes);
+apiRouter.use('/approvals', approvalRoutes);
 
 export default apiRouter;
