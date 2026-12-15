@@ -1,10 +1,12 @@
 import { Event } from '../models/Event.js';
 import { Club } from '../models/Club.js';
 import { Venue } from '../models/Venue.js';
-import { EVENT_STATUS, CLUB_STATUS, AUDIT_ACTIONS, TUNABLE } from '../config/constants.js';
+import { Approval } from '../models/Approval.js';
+import { EVENT_STATUS, CLUB_STATUS, AUDIT_ACTIONS, TUNABLE, ACTIVE_STATUSES } from '../config/constants.js';
 import { auditService } from './audit.service.js';
 import { clockService } from './clock.service.js';
 import { clashService } from './clash.service.js';
+import { approvalService } from './approval.service.js';
 import { AppError } from '../errors/AppError.js';
 import { ERROR_CODES } from '../errors/errorCodes.js';
 
@@ -30,7 +32,104 @@ async function assertValidDraft({ venueId, start, end, seatLimit }) {
   if (seatLimit > venue.capacity) fail(`Seat limit cannot exceed the venue capacity (${venue.capacity}).`);
 }
 
+// Submissions run one at a time, so two of them can never take the same slot.
+// This assumes a single server process.
+let submitQueue = Promise.resolve();
+function oneAtATime(task) {
+  const result = submitQueue.then(task);
+  submitQueue = result.catch(() => {});
+  return result;
+}
+
+async function submitDraft(eventId, user, meta) {
+  const event = await Event.findById(eventId);
+  if (!event) {
+    throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Event not found');
+  }
+
+  const club = await Club.findById(event.clubId);
+  if (!club || club.status !== CLUB_STATUS.ACTIVE) {
+    throw new AppError(ERROR_CODES.CLUB_NOT_ACTIVE, 403, 'Only active clubs can submit events.');
+  }
+  if (user.role !== 'admin' && !isOrganiserOf(club, user._id)) {
+    throw new AppError(ERROR_CODES.FORBIDDEN, 403, 'You are not an organiser of this club.');
+  }
+  if (event.status !== EVENT_STATUS.DRAFT) {
+    throw new AppError(ERROR_CODES.INVALID_TRANSITION, 409, 'Only draft events can be submitted.');
+  }
+
+  await assertValidDraft(event);
+  const now = clockService.now();
+  if (event.start <= now) {
+    throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'Start time must be in the future.');
+  }
+  if (!event.audienceKeys?.length) {
+    throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'Select at least one audience group.');
+  }
+
+  const clash = await clashService.checkClash({
+    eventId: event._id,
+    venueId: event.venueId,
+    clubId: event.clubId,
+    start: event.start,
+    end: event.end,
+    audienceKeys: [...event.audienceKeys],
+    expectedTurnout: event.expectedTurnout,
+    seatLimit: event.seatLimit
+  });
+
+  const actor = { actorType: 'user', actorId: user._id, actorLabel: `User:${user._id}`, entityType: 'event', entityId: event._id, meta };
+
+  if (!clash.clear) {
+    await auditService.log({ ...actor, action: AUDIT_ACTIONS.EVENT_CLASH_BLOCKED });
+    throw new AppError(ERROR_CODES.CLASH_DETECTED, 409, 'This proposal overlaps another event.', {
+      clashes: clash.clashes,
+      suggestions: clash.suggestions
+    });
+  }
+
+  // Guarded move: matches only if the draft has not changed since it was checked
+  const submitted = await Event.findOneAndUpdate(
+    { _id: event._id, status: EVENT_STATUS.DRAFT, updatedAt: event.updatedAt },
+    {
+      $set: {
+        status: EVENT_STATUS.FACULTY_REVIEW,
+        holdsSlotSince: now,
+        requiresAdminApproval:
+          (event.budget || 0) > TUNABLE.BUDGET_ADMIN_THRESHOLD || !!event.externalGuests
+      },
+      $inc: { approvalRound: 1 }
+    },
+    { new: true }
+  );
+  if (!submitted) {
+    throw new AppError(ERROR_CODES.INVALID_TRANSITION, 409, 'The draft changed while submitting. Try again.');
+  }
+
+  let emails;
+  try {
+    emails = await approvalService.createFacultyApprovals({ event: submitted, club, meta });
+  } catch (err) {
+    // Do not leave the event waiting for approvals that do not exist
+    await Approval.deleteMany({ subjectType: 'event', subjectId: event._id, round: submitted.approvalRound });
+    await Event.updateOne(
+      { _id: event._id, status: { $in: ACTIVE_STATUSES } },
+      { $set: { status: EVENT_STATUS.DRAFT, holdsSlotSince: null } }
+    );
+    throw err;
+  }
+
+  await auditService.log({ ...actor, action: AUDIT_ACTIONS.EVENT_SUBMITTED });
+  await approvalService.sendApprovalEmails(emails);
+
+  return submitted;
+}
+
 export const eventService = {
+  submitEvent(eventId, user, meta = {}) {
+    return oneAtATime(() => submitDraft(eventId, user, meta));
+  },
+
   async createDraft(data, userId, meta = {}) {
     const club = await Club.findById(data.clubId);
     if (!club || club.status !== CLUB_STATUS.ACTIVE) {
