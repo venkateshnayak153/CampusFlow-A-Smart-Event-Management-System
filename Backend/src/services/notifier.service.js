@@ -30,7 +30,9 @@ class NotifierService {
   async sendEmail({ to, subject, html, text, templateName, entityType, entityId }) {
     const transporter = this.getTransporter();
     if (!transporter) {
-      logger.warn({ to, subject, templateName }, 'SMTP credentials not configured; logging email output for manual testing');
+      // In development only, show the body so approval links can be tested without SMTP
+      const body = env.NODE_ENV === 'development' ? text : undefined;
+      logger.warn({ to, subject, templateName, body }, 'SMTP credentials not configured; logging email output for manual testing');
       return { success: true, simulated: true };
     }
 

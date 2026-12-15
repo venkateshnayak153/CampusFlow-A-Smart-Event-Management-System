@@ -6,7 +6,8 @@ import {
   getEventById,
   updateDraft,
   deleteDraft,
-  updateVolunteers
+  updateVolunteers,
+  submitEvent
 } from '../controllers/event.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
@@ -30,6 +31,7 @@ router.get('/:id', optionalAuth, getEventById);
 
 // Organiser Event draft CRUD
 router.post('/', authenticate, validate(validateCreateEvent), createDraft);
+router.post('/:id/submit', authenticate, submitEvent);
 router.patch('/:id', authenticate, updateDraft);
 router.delete('/:id', authenticate, deleteDraft);
 router.put('/:id/volunteers', authenticate, updateVolunteers);

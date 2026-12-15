@@ -14,6 +14,19 @@ export async function createDraft(req, res, next) {
   }
 }
 
+export async function submitEvent(req, res, next) {
+  try {
+    const event = await eventService.submitEvent(req.params.id, req.user, {
+      requestId: req.id,
+      ip: req.ip,
+      userAgent: req.headers['user-agent']
+    });
+    return sendSuccess(res, event);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function dryRunClash(req, res, next) {
   try {
     const result = await eventService.dryRunClash(req.body, req.user);
