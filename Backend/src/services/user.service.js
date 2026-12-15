@@ -4,6 +4,7 @@ import { auditService } from './audit.service.js';
 import { AUDIT_ACTIONS, ROLES } from '../config/constants.js';
 import { AppError } from '../errors/AppError.js';
 import { ERROR_CODES } from '../errors/errorCodes.js';
+import { env } from '../config/env.js';
 
 export const userService = {
   async listUsers({ role, department, q, page = 1, limit = 20 }) {
@@ -33,11 +34,22 @@ export const userService = {
   },
 
   async createUserByAdmin(data, adminId, meta = {}) {
-    const passwordHash = await bcrypt.hash(data.password, 12);
-    const user = await User.create({
-      ...data,
-      passwordHash
-    });
+    const { name, email, password, role, usn, department, year } = data || {};
+    const fail = (message) => {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, message);
+    };
+
+    if (typeof name !== 'string' || !name.trim()) fail('Name is required.');
+    if (typeof email !== 'string' || !email.includes('@')) fail('A valid email is required.');
+    if (!env.ALLOWED_EMAIL_DOMAINS.includes(email.split('@').pop().toLowerCase())) {
+      fail(`Email domain must be one of: ${env.ALLOWED_EMAIL_DOMAINS.join(', ')}`);
+    }
+    if (typeof password !== 'string' || password.length < 8) {
+      fail('Password must be at least 8 characters.');
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const user = await User.create({ name, email, role, usn, department, year, passwordHash });
 
     await auditService.log({
       actorType: 'user',
@@ -49,7 +61,9 @@ export const userService = {
       meta
     });
 
-    return user;
+    const created = user.toObject();
+    delete created.passwordHash;
+    return created;
   },
 
   async updateUserByAdmin(userId, updates, adminId, meta = {}) {

@@ -14,17 +14,19 @@ import { validateCreateEvent, validateDryRunClash } from '../validations/event.v
 
 const router = Router();
 
-// Public: list published events
-router.get('/', listEvents);
-
-// Event detail (published public; others require auth)
-router.get('/:id', (req, res, next) => {
-  // Optional authenticate: if Bearer header exists, authenticate user so ownership can be checked
+// Authenticate only when a token is sent, so public visitors still get through
+function optionalAuth(req, res, next) {
   if (req.headers.authorization) {
     return authenticate(req, res, next);
   }
   next();
-}, getEventById);
+}
+
+// Public: list published events
+router.get('/', optionalAuth, listEvents);
+
+// Event detail (published public; others require auth)
+router.get('/:id', optionalAuth, getEventById);
 
 // Organiser Event draft CRUD
 router.post('/', authenticate, validate(validateCreateEvent), createDraft);

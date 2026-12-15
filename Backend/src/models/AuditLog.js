@@ -23,12 +23,12 @@ const auditLogSchema = new mongoose.Schema(
     },
     entityType: {
       type: String,
-      enum: ['user', 'club', 'event', 'venue', 'registration', 'approval', 'checkin'],
+      enum: ['user', 'club', 'event', 'venue', 'registration', 'approval', 'checkin', 'system'],
       required: true
     },
     entityId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true
+      default: null // unknown for e.g. a login with an unregistered email
     },
     before: {
       type: mongoose.Schema.Types.Mixed,

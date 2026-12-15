@@ -151,7 +151,7 @@ export const authService = {
       actorType: 'user',
       actorId: user._id,
       actorLabel: user.email,
-      action: 'USER_PASSWORD_CHANGED',
+      action: AUDIT_ACTIONS.USER_PASSWORD_CHANGED,
       entityType: 'user',
       entityId: user._id,
       meta

@@ -118,7 +118,7 @@ export const clubService = {
       actorType: 'user',
       actorId: userId,
       actorLabel: `User:${userId}`,
-      action: 'CLUB_UPDATED',
+      action: AUDIT_ACTIONS.CLUB_UPDATED,
       entityType: 'club',
       entityId: club._id,
       before,
@@ -188,7 +188,7 @@ export const clubService = {
       actorType: 'user',
       actorId: userId,
       actorLabel: `User:${userId}`,
-      action: 'CLUB_ORGANISER_ADDED',
+      action: AUDIT_ACTIONS.CLUB_ORGANISER_ADDED,
       entityType: 'club',
       entityId: club._id,
       after: { addedUser: student._id },
@@ -435,7 +435,10 @@ export const clubService = {
       throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Club not found');
     }
 
-    assertValidTransition(club.status, CLUB_STATUS.ACTIVE, CLUB_TRANSITIONS, 'Club');
+    // admin_review -> active is also a legal move, so check the source state explicitly
+    if (club.status !== CLUB_STATUS.SUSPENDED) {
+      throw new AppError(ERROR_CODES.INVALID_TRANSITION, 409, 'Only suspended clubs can be reinstated.');
+    }
 
     const before = club.toObject();
     club.status = CLUB_STATUS.ACTIVE;

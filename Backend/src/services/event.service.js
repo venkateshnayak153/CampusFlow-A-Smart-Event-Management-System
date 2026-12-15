@@ -1,11 +1,34 @@
 import { Event } from '../models/Event.js';
 import { Club } from '../models/Club.js';
+import { Venue } from '../models/Venue.js';
 import { EVENT_STATUS, CLUB_STATUS, AUDIT_ACTIONS, TUNABLE } from '../config/constants.js';
 import { auditService } from './audit.service.js';
 import { clockService } from './clock.service.js';
 import { clashService } from './clash.service.js';
 import { AppError } from '../errors/AppError.js';
 import { ERROR_CODES } from '../errors/errorCodes.js';
+
+function isOrganiserOf(club, userId) {
+  return (club?.organisers || []).some((org) => org.toString() === userId.toString());
+}
+
+/** Rejects a draft whose final values are impossible. */
+async function assertValidDraft({ venueId, start, end, seatLimit }) {
+  const fail = (message) => {
+    throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, message);
+  };
+
+  const venue = await Venue.findById(venueId);
+  if (!venue || !venue.isActive) fail('Selected venue is inactive or does not exist.');
+
+  const minutes = (new Date(end) - new Date(start)) / 60000;
+  if (Number.isNaN(minutes)) fail('Start and end must be valid dates.');
+  if (minutes <= 0) fail('End time must be after start time.');
+  if (minutes < TUNABLE.MIN_EVENT_MINUTES || minutes > TUNABLE.MAX_EVENT_MINUTES) {
+    fail(`Event duration must be between ${TUNABLE.MIN_EVENT_MINUTES} and ${TUNABLE.MAX_EVENT_MINUTES} minutes.`);
+  }
+  if (seatLimit > venue.capacity) fail(`Seat limit cannot exceed the venue capacity (${venue.capacity}).`);
+}
 
 export const eventService = {
   async createDraft(data, userId, meta = {}) {
@@ -17,6 +40,8 @@ export const eventService = {
     if (!club.organisers.some((org) => org.toString() === userId.toString())) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 403, 'You are not an organiser of this club.');
     }
+
+    await assertValidDraft(data);
 
     // Derive audienceKeys
     const audienceKeys = (data.audience || []).map((a) => `${a.department}-${a.year}`);
@@ -46,7 +71,15 @@ export const eventService = {
     return event;
   },
 
-  async dryRunClash(data) {
+  async dryRunClash(data, user) {
+    const club = await Club.findById(data.clubId);
+    if (!club) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Club not found');
+    }
+    if (user.role !== 'admin' && !isOrganiserOf(club, user._id)) {
+      throw new AppError(ERROR_CODES.FORBIDDEN, 403, 'You are not an organiser of this club.');
+    }
+
     let audienceKeys = [];
     if (data.audience) {
       audienceKeys = data.audience.map((a) => `${a.department}-${a.year}`);
@@ -124,31 +157,37 @@ export const eventService = {
       throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Event not found');
     }
 
-    if (event.status !== EVENT_STATUS.PUBLISHED) {
-      if (!currentUser) {
-        throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Event not found');
-      }
-
-      const isOrganiser = (event.clubId?.organisers || []).some(
-        (org) => org.toString() === currentUser._id.toString()
-      );
-      const isCoordinator = (event.clubId?.facultyCoordinators || []).some(
+    const isInsider = Boolean(currentUser) && (
+      currentUser.role === 'admin'
+      || isOrganiserOf(event.clubId, currentUser._id)
+      || (event.clubId?.facultyCoordinators || []).some(
         (c) => c.email.toLowerCase() === currentUser.email?.toLowerCase()
-      );
-      const isAdmin = currentUser.role === 'admin';
+      )
+    );
 
-      if (!isOrganiser && !isCoordinator && !isAdmin) {
-        throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Event not found');
-      }
+    if (isInsider) return event;
+
+    if (event.status !== EVENT_STATUS.PUBLISHED) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Event not found');
     }
 
-    return event;
+    // Public view: hide people's details
+    const publicEvent = event.toObject();
+    if (publicEvent.clubId) {
+      delete publicEvent.clubId.organisers;
+      delete publicEvent.clubId.facultyCoordinators;
+    }
+    if (publicEvent.createdBy) delete publicEvent.createdBy.email;
+    return publicEvent;
   },
 
-  async listClubEvents(clubId, userId) {
+  async listClubEvents(clubId, user) {
     const club = await Club.findById(clubId);
     if (!club) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Club not found');
+    }
+    if (user.role !== 'admin' && !isOrganiserOf(club, user._id)) {
+      throw new AppError(ERROR_CODES.FORBIDDEN, 403, 'You are not an organiser of this club.');
     }
 
     return Event.find({ clubId })
@@ -189,6 +228,8 @@ export const eventService = {
       event.audience = updates.audience;
       event.audienceKeys = updates.audience.map((a) => `${a.department}-${a.year}`);
     }
+
+    await assertValidDraft(event);
 
     event.requiresAdminApproval =
       (event.budget || 0) > TUNABLE.BUDGET_ADMIN_THRESHOLD || !!event.externalGuests;
@@ -263,7 +304,7 @@ export const eventService = {
       actorType: 'user',
       actorId: userId,
       actorLabel: `User:${userId}`,
-      action: 'EVENT_VOLUNTEERS_UPDATED',
+      action: AUDIT_ACTIONS.EVENT_VOLUNTEERS_UPDATED,
       entityType: 'event',
       entityId: event._id,
       after: { volunteers: volunteerIds },

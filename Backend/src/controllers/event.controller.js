@@ -16,7 +16,7 @@ export async function createDraft(req, res, next) {
 
 export async function dryRunClash(req, res, next) {
   try {
-    const result = await eventService.dryRunClash(req.body);
+    const result = await eventService.dryRunClash(req.body, req.user);
     return sendSuccess(res, result);
   } catch (err) {
     next(err);
@@ -43,7 +43,7 @@ export async function getEventById(req, res, next) {
 
 export async function listClubEvents(req, res, next) {
   try {
-    const events = await eventService.listClubEvents(req.params.id, req.user._id);
+    const events = await eventService.listClubEvents(req.params.id, req.user);
     return sendSuccess(res, events);
   } catch (err) {
     next(err);
