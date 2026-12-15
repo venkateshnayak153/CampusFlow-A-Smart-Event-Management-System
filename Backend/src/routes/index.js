@@ -8,6 +8,7 @@ import userRoutes from './user.routes.js';
 import adminRoutes from './admin.routes.js';
 import approvalRoutes from './approval.routes.js';
 import registrationRoutes from './registration.routes.js';
+import checkinRoutes from './checkin.routes.js';
 
 const apiRouter = Router();
 
@@ -23,5 +24,6 @@ apiRouter.use('/events', eventRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/approvals', approvalRoutes);
 apiRouter.use(registrationRoutes); // paths under /events, /me and /registrations
+apiRouter.use(checkinRoutes); // tickets, scanning and attendance
 
 export default apiRouter;
