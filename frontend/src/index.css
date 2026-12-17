@@ -20,3 +20,16 @@ img { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Poster theme */
+body { background-image: radial-gradient(rgba(127,100,200,.18) 1px, transparent 1px); background-size: 22px 22px; }
+.cf-grid { gap: 28px; }
+.cf-card-hover:hover { transform: translate(-3px,-5px) rotate(-.6deg); box-shadow: 10px 12px 0 #7c5cff; }
+.cf-marquee { overflow: hidden; background: #17122b; color: #c6ff3d; border-block: 3px solid #c6ff3d; transform: rotate(-1.5deg) scale(1.03); }
+.cf-marquee > div { display: flex; width: max-content; animation: cf-run 28s linear infinite; }
+.cf-marquee span { padding: 14px 24px; font: 800 1.4rem "Bricolage Grotesque", sans-serif; white-space: nowrap; }
+@keyframes cf-run { to { transform: translateX(-50%); } }
+@keyframes cf-float { 50% { transform: translateY(-14px) rotate(3deg); } }
+.cf-pass { transform: rotate(-4deg); animation: cf-float 6s ease-in-out infinite; }
+:focus-visible { outline: 3px solid #ff6b4a; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .cf-marquee > div, .cf-pass { animation: none !important; } }

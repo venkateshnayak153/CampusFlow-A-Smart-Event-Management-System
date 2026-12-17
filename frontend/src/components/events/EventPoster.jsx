@@ -10,7 +10,7 @@ export default function EventPoster({ event, height = 160 }) {
       sx={{ width: '100%', height, objectFit: 'cover', display: 'block' }} />
   }
   return (
-    <Box aria-hidden sx={{ height, display: 'grid', placeItems: 'center', bgcolor: 'action.hover', color: 'primary.main' }}>
+    <Box aria-hidden sx={{ height, display: 'grid', placeItems: 'center', background: 'repeating-linear-gradient(45deg,#4f27d9 0 22px,#5d38e0 22px 44px)', color: '#c6ff3d' }}>
       <CalendarDays size={44} strokeWidth={1.4} />
     </Box>
   )

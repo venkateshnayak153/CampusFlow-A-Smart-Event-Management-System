@@ -13,7 +13,15 @@ const Row = ({ icon: Icon, children }) => (
 export default function EventCard({ event, to, badge, actions, showCount }) {
   return (
     <Card className="cf-card-hover" sx={{ display: 'flex', flexDirection: 'column' }}>
-      <EventPoster event={event} />
+      <Box sx={{ position: 'relative', borderBottom: '3px dashed', borderColor: 'text.primary' }}>
+        <EventPoster event={event} height={180} />
+        {event.start && (
+          <Box aria-hidden sx={{ position: 'absolute', top: 12, left: 12, px: 1.5, py: 0.5, textAlign: 'center', bgcolor: '#c6ff3d', color: '#17122b', border: '2px solid #17122b', borderRadius: 3, transform: 'rotate(-6deg)', fontWeight: 800, lineHeight: 1.1 }}>
+            <Box sx={{ fontSize: 26 }}>{new Date(event.start).getDate()}</Box>
+            <Box sx={{ fontSize: 12 }}>{new Date(event.start).toLocaleString('en', { month: 'short' }).toUpperCase()}</Box>
+          </Box>
+        )}
+      </Box>
       <CardContent sx={{ flexGrow: 1 }}>
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1 }}>
           {event.type && <Chip size="small" label={titleCase(event.type)} />}

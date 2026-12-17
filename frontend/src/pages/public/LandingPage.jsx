@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Box, Button, Card, CardContent, Container, Typography } from '@mui/material'
 import { BarChart3, CalendarClock, ClipboardCheck, ListOrdered, QrCode, UserPlus } from 'lucide-react'
-import HeroIllustration from './HeroIllustration.jsx'
 import EventCard from '../../components/events/EventCard.jsx'
 import { AsyncView, EmptyState } from '../../components/common/Feedback.jsx'
 import { useAsync } from '../../hooks/useAsync.js'
@@ -21,8 +20,11 @@ const STEPS = [
   ['Get your ticket', 'Receive event tickets.'], ['Attend', 'Attend events using QR verification.'],
 ]
 
+const TICKER = 'HACKATHONS ✦ CULTURAL NIGHTS ✦ WORKSHOPS ✦ SPORTS ✦ TECH TALKS ✦ '
+const TILES = ['#c6ff3d', '#ffb4a2', '#bfe3ff', '#ffe07a', '#d9ccff', '#aef0cf']
+
 const Heading = ({ title, sub }) => (
-  <Box sx={{ textAlign: 'center', mb: 4 }}>
+  <Box sx={{ mb: 4 }}>
     <Typography variant="h2">{title}</Typography>
     {sub && <Typography color="text.secondary" sx={{ mt: 1 }}>{sub}</Typography>}
   </Box>
@@ -37,30 +39,37 @@ export default function LandingPage() {
   return (
     <>
       <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>
-        <Box sx={{ display: 'grid', gap: 5, alignItems: 'center', gridTemplateColumns: { xs: '1fr', md: '1.1fr 1fr' } }}>
+        <Box sx={{ display: 'grid', gap: 6, alignItems: 'center', gridTemplateColumns: { xs: '1fr', md: '1.4fr 1fr' } }}>
           <Box>
-            <Typography variant="h1">Your Campus. Your Events. One Platform.</Typography>
-            <Typography color="text.secondary" sx={{ mt: 2.5, fontSize: '1.1rem', maxWidth: 520 }}>
+            <Typography variant="h1">Your Campus.<br />Your Events.<br /><Box component="span" sx={{ bgcolor: '#c6ff3d', color: '#17122b', px: 1.5, borderRadius: 3, display: 'inline-block', transform: 'rotate(-2deg)' }}>One Platform.</Box></Typography>
+            <Typography color="text.secondary" sx={{ mt: 3, fontSize: '1.2rem', maxWidth: 520 }}>
               CampusFlow helps students find and join events, clubs plan them without clashes, and faculty approve them, all in one place.
             </Typography>
-            <Box sx={{ display: 'flex', gap: 1.5, mt: 4, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', gap: 2, mt: 4, flexWrap: 'wrap' }}>
               <Button component={Link} to="/events" variant="contained" size="large">Explore Events</Button>
               <Button component={Link} to="/register" variant="outlined" size="large">Get Started</Button>
             </Box>
           </Box>
-          <HeroIllustration />
+          <Box aria-hidden className="cf-pass" sx={{ justifySelf: 'center', width: 'min(300px, 100%)', bgcolor: '#4f27d9', color: '#fff', borderRadius: 6, border: '3px solid #17122b', boxShadow: '16px 18px 0 #ff6b4a', overflow: 'hidden' }}>
+            <Box sx={{ p: 3 }}>
+              <Typography sx={{ fontWeight: 700 }}>ADMIT ONE</Typography>
+              <Typography variant="h2" component="p">ALL ACCESS CAMPUS</Typography>
+            </Box>
+            <Box sx={{ borderTop: '4px dashed #fff', p: 3, display: 'grid', placeItems: 'center', color: '#c6ff3d' }}><QrCode size={130} strokeWidth={1.3} /></Box>
+          </Box>
         </Box>
       </Container>
+      <div className="cf-marquee" aria-hidden><div><span>{TICKER}{TICKER}</span><span>{TICKER}{TICKER}</span></div></div>
 
-      <Container maxWidth="lg" sx={{ py: 5 }}>
+      <Container maxWidth="lg" sx={{ py: 5, mt: 4 }}>
         <Heading title="Everything an event needs" sub="From proposal to attendance." />
         <Box className="cf-grid">
-          {FEATURES.map(([Icon, title, text]) => (
-            <Card key={title} className="cf-card-hover">
+          {FEATURES.map(([Icon, title, text], i) => (
+            <Card key={title} className="cf-card-hover" sx={{ bgcolor: TILES[i], color: '#17122b' }}>
               <CardContent sx={{ p: 3 }}>
-                <Box sx={{ color: 'primary.main' }}><Icon size={28} aria-hidden /></Box>
+                <Box><Icon size={40} aria-hidden /></Box>
                 <Typography variant="h6" component="h3" sx={{ mt: 1.5 }}>{title}</Typography>
-                <Typography color="text.secondary">{text}</Typography>
+                <Typography>{text}</Typography>
               </CardContent>
             </Card>
           ))}

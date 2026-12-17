@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom'
-import { Box, IconButton, Tooltip, Typography } from '@mui/material'
-import { CalendarCheck2, Moon, Sun } from 'lucide-react'
+import { Box, IconButton, Tooltip } from '@mui/material'
+import { Moon, Sun } from 'lucide-react'
+import logoDark from '../assets/logo-dark.png'
+import logoLight from '../assets/logo-light.png'
 import { useThemeMode } from '../context/ThemeContext.jsx'
 
 export function Logo() {
+  const { mode } = useThemeMode()
   return (
-    <Box component={Link} to="/" sx={{ display: 'flex', alignItems: 'center', gap: 1, textDecoration: 'none', color: 'text.primary' }}>
-      <Box sx={{ color: 'primary.main', display: 'flex' }}><CalendarCheck2 size={26} aria-hidden /></Box>
-      <Typography sx={{ fontWeight: 800, fontSize: '1.15rem' }}>CampusFlow</Typography>
+    <Box component={Link} to="/" aria-label="CampusFlow home" sx={{ display: 'flex', alignItems: 'center', minHeight: 44, minWidth: 0 }}>
+      <Box component="img" src={mode === 'dark' ? logoDark : logoLight} alt="CampusFlow: plan, organize, experience" sx={{ width: { xs: 180, sm: 250 }, maxWidth: '100%', height: 'auto', aspectRatio: '900 / 181', objectFit: 'contain' }} />
     </Box>
   )
 }

@@ -13,9 +13,9 @@ export default function Navbar() {
   const account = user ? [['Dashboard', homeFor(user)]] : [['Login', '/login'], ['Get Started', '/register']]
 
   return (
-    <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
+    <AppBar position="sticky" color="transparent" elevation={0} sx={{ pt: 1.5 }}>
       <Container maxWidth="lg">
-        <Toolbar disableGutters sx={{ gap: 1 }}>
+        <Toolbar sx={{ gap: 1, bgcolor: 'background.paper', border: 2, borderColor: 'text.primary', borderRadius: 99, boxShadow: '5px 5px 0 #7c5cff' }}>
           <Logo />
           <Box component="nav" sx={{ display: { xs: 'none', md: 'flex' }, ml: 4, gap: 0.5 }}>
             {links.map(([label, to]) => <Button key={to} component={Link} to={to} color="inherit">{label}</Button>)}
