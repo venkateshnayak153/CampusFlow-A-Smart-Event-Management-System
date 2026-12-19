@@ -13,6 +13,8 @@ import {
 import { auditService } from './audit.service.js';
 import { clockService } from './clock.service.js';
 import { notifierService } from './notifier.service.js';
+import { notificationService } from './notification.service.js';
+import { logger } from '../utils/logger.js';
 import { AppError } from '../errors/AppError.js';
 import { ERROR_CODES } from '../errors/errorCodes.js';
 
@@ -95,7 +97,14 @@ async function register(eventId, user, meta) {
     });
   } catch (err) {
     if (seat) await Event.updateOne({ _id: event._id }, { $inc: { seatsLeft: 1 } });
-    if (err.code === 11000) fail(ERROR_CODES.ALREADY_REGISTERED, 409, 'You are already registered.');
+    if (err.code === 11000) {
+      // Only a clash on this student + event means "already registered". Any other duplicate-key
+      // error (for example a stale index left in MongoDB) is a server problem, not the student's.
+      const keys = Object.keys(err.keyPattern || {});
+      if (keys.includes('studentId')) fail(ERROR_CODES.ALREADY_REGISTERED, 409, 'You are already registered.');
+      logger.error({ err, keyPattern: err.keyPattern }, 'Unexpected duplicate key while registering');
+      fail(ERROR_CODES.CONFLICT, 409, 'Could not complete the registration. Please try again.');
+    }
     throw err;
   }
 
@@ -110,6 +119,12 @@ async function register(eventId, user, meta) {
     ? undefined
     : await Registration.countDocuments({ eventId: event._id, status: WAITLISTED });
 
+  await notificationService.notify([user._id], {
+    type: seat ? 'registration_confirmed' : 'registration_waitlisted',
+    title: seat ? 'Registration confirmed' : 'Added to the waitlist',
+    message: seat ? `You are registered for ${event.title}.` : `You are on the waitlist for ${event.title}.`,
+    eventId: event._id
+  });
   await email(
     user.email,
     seat ? `Registration confirmed: ${event.title}` : `Added to the waitlist: ${event.title}`,
@@ -177,6 +192,12 @@ async function cancel(registrationId, user, meta) {
   });
   const student = await User.findById(promoted.studentId);
   if (student) {
+    await notificationService.notify([student._id], {
+      type: 'waitlist_promoted',
+      title: 'You are off the waitlist',
+      message: `A seat opened up for ${event.title}.`,
+      eventId: event._id
+    });
     await email(
       student.email,
       `You are off the waitlist: ${event.title}`,

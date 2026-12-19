@@ -119,4 +119,5 @@ dist
 .yarn/unplugged
 .yarn/build-state.yml
 .yarn/install-state.gz
-.pnp.*
+.pnp.*uploads/*
+!uploads/.gitkeep

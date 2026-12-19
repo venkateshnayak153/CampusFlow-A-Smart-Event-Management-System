@@ -1,6 +1,8 @@
 import cron from 'node-cron';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
+import { Event } from '../models/Event.js';
+import { EVENT_STATUS } from '../config/constants.js';
 
 export const scheduledJobs = {
   async runApprovalEscalation() {
@@ -12,7 +14,13 @@ export const scheduledJobs = {
   },
 
   async runEventCompletion() {
-    logger.info('[CRON] Running eventCompletion job');
+    // Selects by state, so a missed run is covered by the next one
+    const now = new Date();
+    const result = await Event.updateMany(
+      { status: EVENT_STATUS.PUBLISHED, end: { $lt: now } },
+      { $set: { status: EVENT_STATUS.COMPLETED, completedAt: now } }
+    );
+    logger.info({ completed: result.modifiedCount }, '[CRON] eventCompletion finished');
   }
 };
 

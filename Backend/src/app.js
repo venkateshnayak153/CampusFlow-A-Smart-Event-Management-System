@@ -1,4 +1,5 @@
 import express from 'express';
+import { POSTER_DIR } from './services/poster.service.js';
 import helmet from 'helmet';
 import cors from 'cors';
 import mongoSanitize from 'express-mongo-sanitize';
@@ -24,6 +25,16 @@ app.use(
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 app.use(mongoSanitize());
+
+// Uploaded posters are plain images that the frontend (another origin) shows in <img>
+app.use(
+  '/uploads/posters',
+  (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+  },
+  express.static(POSTER_DIR, { index: false, dotfiles: 'deny', maxAge: '1h' })
+);
 
 // Root health check
 app.use(healthRoutes);

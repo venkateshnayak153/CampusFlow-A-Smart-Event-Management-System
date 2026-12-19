@@ -40,6 +40,10 @@ const clubSchema = new mongoose.Schema(
       trim: true,
       uppercase: true
     },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
     organisers: [
       {
         type: mongoose.Schema.Types.ObjectId,

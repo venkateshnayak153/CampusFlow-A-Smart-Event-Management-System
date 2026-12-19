@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Box, Button } from '@mui/material'
+import { Box, Button } from '@mui/material'
 import { PageHeader, Pager, SearchBar, StatusBadge } from '../../components/common/Basics.jsx'
 import DataTable from '../../components/common/DataTable.jsx'
 import { AsyncView } from '../../components/common/Feedback.jsx'
@@ -9,7 +9,6 @@ import { usePaged } from '../../hooks/usePaged.js'
 import { approvalApi } from '../../services/index.js'
 import { toApproval } from '../../utils/approvals.js'
 import { formatDate, formatDateTime } from '../../utils/format.js'
-import { DEMO_MODE } from '../../services/config.js'
 
 const view = (a) => <Button size="small" variant="outlined" component={Link} to={`/faculty/proposals/${a.eventKey}`}>View Proposal</Button>
 const title = { key: 'title', label: 'Event', render: (a) => a.event?.title || '—' }
@@ -60,7 +59,6 @@ export default function ApprovalListPage({ mode }) {
   return (
     <>
       <PageHeader title={config.title} />
-      {mode === 'pending' && !DEMO_MODE && <Alert severity="info" sx={{ mb: 2 }}>To decide on a proposal, open the secure link that was emailed to you.</Alert>}
       <AsyncView state={state}>{(rows) => <Table key={mode} rows={rows} columns={config.columns} />}</AsyncView>
     </>
   )

@@ -10,7 +10,7 @@ import ClashPanel from '../../components/events/ClashPanel.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { useForm } from '../../hooks/useForm.js'
 import { eventApi } from '../../services/index.js'
-import { droppedFields, payloadFromForm, validateEventForm } from '../../utils/eventForm.js'
+import { droppedFields, payloadFromForm, scheduleErrors, validateEventForm } from '../../utils/eventForm.js'
 import { serverFieldErrors } from '../../utils/validators.js'
 import { BUDGET_ADMIN_THRESHOLD, EVENT_TYPES } from '../../utils/constants.js'
 import { dateKey, timeKey, titleCase } from '../../utils/format.js'
@@ -34,7 +34,18 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
   useEffect(() => () => { if (poster.preview) URL.revokeObjectURL(poster.preview) }, [poster.preview])
 
   const venue = venues.find((v) => v._id === values.venueId)
-  const field = { form: values, errors, onChange: (n, v) => { set(n, v); setClash(null) } }
+  const field = {
+    form: values, errors,
+    onChange: (n, v) => {
+      set(n, v)
+      setClash(null)
+      if (['date', 'startTime', 'endTime'].includes(n)) {
+        // Check the schedule as it is typed, not only on save
+        const next = { ...values, [n]: v }
+        setErrors((e) => ({ ...e, ...scheduleErrors(next) }))
+      }
+    },
+  }
 
   const choosePoster = (e) => {
     const file = e.target.files?.[0]
@@ -122,7 +133,7 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
     <Box component="form" noValidate onSubmit={(e) => e.preventDefault()} sx={{ display: 'grid', gap: 2.5, maxWidth: 900 }}>
       <Section title="1. Basics">
         <Box className="cf-form">
-          <FormInput name="clubId" label="Organising club" options={clubs.map((c) => [c._id, c.name])} {...field} disabled={Boolean(savedId.current)} />
+          <FormInput name="clubId" label="Organising club" options={clubs.map((c) => [c._id, c.name])} {...field} disabled={Boolean(savedId.current) || clubs.length === 1} helperText="Only clubs you were assigned to organise are listed." />
           <FormInput name="type" label="Event category" options={EVENT_TYPES.map((t) => [t, titleCase(t)])} {...field} />
           <Box className="cf-full"><FormInput name="title" label="Event title" {...field} /></Box>
           <Box className="cf-full"><FormInput name="description" label="Event description" multiline minRows={4} {...field} /></Box>
@@ -137,11 +148,11 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
 
       <Section title="2. Schedule and venue">
         <Box className="cf-form">
-          <FormInput name="date" label="Event date" type="date" {...field} />
+          <FormInput name="date" label="Event date" type="date" {...field} slotProps={{ htmlInput: { min: dateKey(new Date()) } }} />
           <FormInput name="venueId" label="Venue" options={venues.map((v) => [v._id, `${v.name} (capacity ${v.capacity})`])} {...field}
             helperText={venues.length ? undefined : 'No venues yet. Ask an administrator to add one.'} />
           <FormInput name="startTime" label="Start time" type="time" {...field} />
-          <FormInput name="endTime" label="End time" type="time" {...field} />
+          <FormInput name="endTime" label="End time" type="time" {...field} slotProps={{ htmlInput: { min: values.startTime || undefined } }} />
           <FormInput name="seatLimit" label="Maximum capacity (seats)" type="number" {...field} />
           <FormInput name="expectedTurnout" label="Expected turnout" type="number" {...field} />
           <FormInput name="closesDate" label="Registration deadline date" type="date" helperText="Defaults to the event start" {...field} />

@@ -21,13 +21,6 @@ export const authLimiter = createLimiter(
   'Too many authentication requests, please try again later.'
 );
 
-// Strict limiter for coordinator link & OTP endpoints (15 mins, 30 attempts)
-export const approvalLinkLimiter = createLimiter(
-  15 * 60 * 1000,
-  30,
-  'Too many approval requests, please try again later.'
-);
-
 // Scan limiter (1 min, 60 scans)
 export const scanLimiter = createLimiter(
   60 * 1000,

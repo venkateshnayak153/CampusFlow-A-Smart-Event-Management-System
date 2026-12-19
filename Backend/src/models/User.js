@@ -49,6 +49,14 @@ const userSchema = new mongoose.Schema(
     },
     lastLoginAt: {
       type: Date
+    },
+    resetTokenHash: {
+      type: String,
+      select: false
+    },
+    resetTokenExpiresAt: {
+      type: Date,
+      select: false
     }
   },
   {

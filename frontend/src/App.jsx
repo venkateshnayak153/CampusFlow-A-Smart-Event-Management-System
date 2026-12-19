@@ -12,11 +12,11 @@ import NotFoundPage from './pages/public/NotFoundPage.jsx'
 import LoginPage from './pages/auth/LoginPage.jsx'
 import RegisterPage from './pages/auth/RegisterPage.jsx'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
+import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx'
 import ExploreEventsPage from './pages/shared/ExploreEventsPage.jsx'
 import EventDetailsPage from './pages/shared/EventDetailsPage.jsx'
 
 // Dashboard pages are split out so public visitors do not download them.
-const ApprovalLinkPage = lazy(() => import('./pages/public/ApprovalLinkPage.jsx'))
 const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard.jsx'))
 const MyRegistrationsPage = lazy(() => import('./pages/student/MyRegistrationsPage.jsx'))
 const TicketsPage = lazy(() => import('./pages/student/TicketsPage.jsx'))
@@ -29,6 +29,7 @@ const ManageEventPage = lazy(() => import('./pages/organiser/ManageEventPage.jsx
 const RegistrationsPage = lazy(() => import('./pages/organiser/RegistrationsPage.jsx'))
 const AnalyticsPage = lazy(() => import('./pages/organiser/AnalyticsPage.jsx'))
 const FacultyDashboard = lazy(() => import('./pages/faculty/FacultyDashboard.jsx'))
+const FacultyClubsPage = lazy(() => import('./pages/faculty/ClubsPage.jsx'))
 const ApprovalListPage = lazy(() => import('./pages/faculty/ApprovalListPage.jsx'))
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard.jsx'))
 const ClubVerificationPage = lazy(() => import('./pages/admin/ClubVerificationPage.jsx'))
@@ -68,7 +69,7 @@ export default function App() {
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
           <Route path="forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="approve/:token" element={<ApprovalLinkPage />} />
+          <Route path="reset-password/:token" element={<ResetPasswordPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
 
@@ -104,6 +105,7 @@ export default function App() {
             <Route path="pending" element={<ApprovalListPage mode="pending" />} />
             <Route path="approved" element={<ApprovalListPage mode="approved" />} />
             <Route path="history" element={<ApprovalListPage mode="history" />} />
+            <Route path="clubs" element={<FacultyClubsPage />} />
             <Route path="proposals/:id" element={<ProposalPage area="faculty" />} />
             {shared('faculty')}
           </Route>

@@ -1,7 +1,7 @@
 import { Alert, Box } from '@mui/material'
 import EventSelector from './EventSelector.jsx'
 import { AnalyticsCard, PageHeader } from '../../components/common/Basics.jsx'
-import { LoadingSpinner } from '../../components/common/Feedback.jsx'
+import { ErrorState, LoadingSpinner } from '../../components/common/Feedback.jsx'
 import { BarCard, DonutCard, LineCard } from '../../components/charts/Charts.jsx'
 import { useAsync } from '../../hooks/useAsync.js'
 import { registrationApi } from '../../services/index.js'
@@ -23,6 +23,7 @@ function Analytics({ event }) {
     ])
     return { roster, attendance }
   }, [event.id])
+  if (state.error) return <ErrorState error={state.error} onRetry={state.reload} />
   if (!state.data) return <LoadingSpinner />
 
   const { roster, attendance } = state.data

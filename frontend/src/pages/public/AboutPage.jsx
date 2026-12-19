@@ -4,7 +4,7 @@ import { Section } from '../../components/common/Basics.jsx'
 const ROLES = [
   ['Students', 'Discover events, register or join a waitlist, and carry a personal QR ticket.'],
   ['Organisers', 'Students in a verified club draft events, check for clashes and send proposals for approval.'],
-  ['Faculty coordinators', 'Review proposals through a secure emailed link and a one-time code.'],
+  ['Faculty coordinators', 'Review and decide on proposals inside CampusFlow while signed in.'],
   ['Administrators', 'Verify clubs, manage users and venues, and review the audit trail.'],
 ]
 

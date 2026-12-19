@@ -1,5 +1,4 @@
-// All server calls live here. Entries marked (pending) are not implemented by the current backend.
-// See ../../../docs/API_GAPS.md. In backend mode the UI shows an "unavailable" state for them.
+// All server calls live here. Every call below is implemented by the backend (Backend/src/routes).
 import { api, fetchAll } from './client.js'
 
 export const authApi = {
@@ -7,8 +6,9 @@ export const authApi = {
   register: (body) => api.post('/auth/register', body),
   me: () => api.get('/auth/me'),
   changePassword: (body) => api.post('/auth/change-password', body),
-  forgotPassword: (email) => api.post('/auth/forgot-password', { email }), // (pending, not in brain.md)
-  updateProfile: (body) => api.patch('/auth/me', body), // (pending, not in brain.md)
+  resetPassword: (token, password) => api.post('/auth/reset-password', { token, password }, { anonymous: true }),
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  updateProfile: (body) => api.patch('/auth/me', body),
 }
 
 export const eventApi = {
@@ -20,10 +20,10 @@ export const eventApi = {
   remove: (id) => api.delete(`/events/${id}`),
   setVolunteers: (id, volunteerIds) => api.put(`/events/${id}/volunteers`, { volunteerIds }),
   checkClash: (body) => api.post('/events/check', body),
-  submit: (id) => api.post(`/events/${id}/submit`), // (pending)
-  cancel: (id, reason) => api.post(`/events/${id}/cancel`, { reason }), // (pending)
-  approvals: (id) => api.get(`/events/${id}/approvals`), // (pending)
-  uploadPoster: (id, file) => { // (pending, not in brain.md)
+  submit: (id) => api.post(`/events/${id}/submit`),
+  cancel: (id, reason) => api.post(`/events/${id}/cancel`, { reason }),
+  approvals: (id) => api.get(`/events/${id}/approvals`),
+  uploadPoster: (id, file) => {
     const form = new FormData()
     form.append('poster', file)
     return api.post(`/events/${id}/poster`, form)
@@ -31,13 +31,13 @@ export const eventApi = {
 }
 
 export const registrationApi = {
-  mine: () => api.get('/me/registrations'), // (pending)
-  register: (eventId) => api.post(`/events/${eventId}/registrations`), // (pending)
-  cancel: (id) => api.delete(`/registrations/${id}`), // (pending)
-  ticket: (id) => api.get(`/registrations/${id}/ticket`), // (pending)
-  roster: (eventId) => fetchAll(`/events/${eventId}/registrations`), // (pending)
-  attendance: (eventId) => api.get(`/events/${eventId}/attendance`), // (pending)
-  scan: (eventId, qrText) => api.post('/checkin/scan', { eventId, qrText }), // (pending)
+  mine: () => api.get('/me/registrations'),
+  register: (eventId) => api.post(`/events/${eventId}/registrations`),
+  cancel: (id) => api.delete(`/registrations/${id}`),
+  ticket: (id) => api.get(`/registrations/${id}/ticket`),
+  roster: (eventId) => fetchAll(`/events/${eventId}/registrations`),
+  attendance: (eventId) => api.get(`/events/${eventId}/attendance`),
+  scan: (eventId, qrText) => api.post('/checkin/scan', { eventId, qrText }),
 }
 
 export const clubApi = {
@@ -59,12 +59,10 @@ export const venueApi = {
 
 export const approvalApi = {
   // Public coordinator link flow: the URL token is the credential, so no session header is sent.
-  link: (token) => api.get(`/approvals/link/${encodeURIComponent(token)}`, undefined, { anonymous: true }), // (pending)
-  sendOtp: (token) => api.post(`/approvals/link/${encodeURIComponent(token)}/otp`, {}, { anonymous: true }), // (pending)
-  decide: (token, body) => api.post(`/approvals/link/${encodeURIComponent(token)}/decision`, body, { anonymous: true }), // (pending)
-  faculty: (status) => api.get('/faculty/approvals', status ? { status } : undefined), // (pending)
-  adminQueue: (params) => api.get('/admin/approvals', params), // (pending)
-  adminDecide: (eventId, action, comment) => api.post(`/admin/events/${eventId}/${action}`, comment ? { comment } : {}), // (pending)
+  faculty: (status) => api.get('/faculty/approvals', status ? { status } : undefined),
+  adminQueue: (params) => api.get('/admin/approvals', params),
+  facultyDecide: (eventId, action, comment) => api.post(`/faculty/events/${eventId}/${action}`, comment ? { comment } : {}),
+  adminDecide: (eventId, action, comment) => api.post(`/admin/events/${eventId}/${action}`, comment ? { comment } : {}),
 }
 
 export const adminApi = {
@@ -75,10 +73,9 @@ export const adminApi = {
   clubs: (status) => fetchAll('/admin/clubs', { status }),
   clubAction: (id, action, reason) => api.post(`/admin/clubs/${id}/${action}`, reason ? { reason } : {}),
   audit: (params) => api.list('/admin/audit', params),
-  stats: () => api.get('/admin/stats'), // (pending)
 }
 
-export const notificationApi = { // (pending, not in brain.md)
+export const notificationApi = {
   list: () => api.get('/notifications'),
   markRead: (id) => api.patch(`/notifications/${id}/read`),
   markAllRead: () => api.post('/notifications/read-all'),

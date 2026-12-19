@@ -5,7 +5,7 @@ export async function submitClub(req, res, next) {
   try {
     const club = await clubService.submitClub({
       ...req.body,
-      creatorId: req.user._id,
+      creator: req.user,
       meta: {
         requestId: req.id,
         ip: req.ip,
@@ -20,7 +20,7 @@ export async function submitClub(req, res, next) {
 
 export async function getMyClubs(req, res, next) {
   try {
-    const clubs = await clubService.getMyClubs(req.user._id);
+    const clubs = await clubService.getMyClubs(req.user);
     return sendSuccess(res, clubs);
   } catch (err) {
     next(err);
@@ -47,7 +47,7 @@ export async function getClubById(req, res, next) {
 
 export async function editClub(req, res, next) {
   try {
-    const club = await clubService.editClub(req.params.id, req.body, req.user._id, {
+    const club = await clubService.editClub(req.params.id, req.body, req.user, {
       requestId: req.id,
       ip: req.ip,
       userAgent: req.headers['user-agent']
@@ -60,7 +60,7 @@ export async function editClub(req, res, next) {
 
 export async function resubmitClub(req, res, next) {
   try {
-    const club = await clubService.resubmitClub(req.params.id, req.user._id, {
+    const club = await clubService.resubmitClub(req.params.id, req.user, {
       requestId: req.id,
       ip: req.ip,
       userAgent: req.headers['user-agent']
@@ -73,7 +73,7 @@ export async function resubmitClub(req, res, next) {
 
 export async function addOrganiser(req, res, next) {
   try {
-    const club = await clubService.addOrganiser(req.params.id, req.body.email, req.user._id, {
+    const club = await clubService.addOrganiser(req.params.id, req.body.email, req.user, {
       requestId: req.id,
       ip: req.ip,
       userAgent: req.headers['user-agent']

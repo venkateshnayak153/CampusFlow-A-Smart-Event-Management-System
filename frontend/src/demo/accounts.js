@@ -1,6 +1,5 @@
 // Public sample credentials. They only work in demo mode, inside your own browser.
 export const DEMO_PASSWORD = 'Demo@123'
-export const DEMO_OTP = '123456'
 
 export const DEMO_ACCOUNTS = [
   { label: 'Student', email: 'student@campusflow.demo' },

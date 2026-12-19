@@ -77,6 +77,10 @@ export function validateDryRunClash(req) {
     errors.push({ field: 'end', message: 'Valid ISO datetime end is required' });
   }
 
+  if (isIsoDate(start) && isIsoDate(end) && new Date(end) <= new Date(start)) {
+    errors.push({ field: 'end', message: 'End time must be after start time' });
+  }
+
   if (typeof expectedTurnout !== 'number' || expectedTurnout < 1) {
     errors.push({ field: 'expectedTurnout', message: 'Expected turnout must be a positive number' });
   }

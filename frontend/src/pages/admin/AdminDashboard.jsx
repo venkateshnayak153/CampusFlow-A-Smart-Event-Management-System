@@ -1,7 +1,7 @@
 import { Alert, Box } from '@mui/material'
 import { Building2, CalendarDays, ClipboardList, GraduationCap, ShieldAlert, UserCog, Users, UsersRound } from 'lucide-react'
 import { AnalyticsCard, PageHeader } from '../../components/common/Basics.jsx'
-import { LoadingSpinner } from '../../components/common/Feedback.jsx'
+import { ErrorState, LoadingSpinner } from '../../components/common/Feedback.jsx'
 import { BarCard, DonutCard } from '../../components/charts/Charts.jsx'
 import { useAsync } from '../../hooks/useAsync.js'
 import { adminApi } from '../../services/index.js'
@@ -19,7 +19,7 @@ async function loadDashboard() {
     settle(loadAllEvents()),
   ])
   const clubs = clubLists?.flat()
-  const organisers = clubLists && new Set([...clubLists[2]].flatMap((c) => c.organisers.map((o) => o._id || o))).size
+  const organisers = clubLists && new Set([...clubLists[2]].flatMap((c) => (c.organisers || []).map((o) => o?._id || o))).size
   return {
     total, students, faculty, organisers,
     clubs: clubs?.length ?? null,
@@ -31,6 +31,7 @@ async function loadDashboard() {
 
 export default function AdminDashboard() {
   const state = useAsync(loadDashboard, [])
+  if (state.error) return <ErrorState error={state.error} onRetry={state.reload} />
   if (!state.data) return <LoadingSpinner />
   const d = state.data
   const statuses = ['draft', 'faculty_review', 'admin_review', 'published', 'completed', 'rejected', 'cancelled']

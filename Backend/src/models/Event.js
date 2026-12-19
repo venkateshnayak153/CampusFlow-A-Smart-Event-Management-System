@@ -88,6 +88,22 @@ const eventSchema = new mongoose.Schema(
       type: String,
       trim: true
     },
+    eligibility: {
+      type: String,
+      trim: true
+    },
+    rules: {
+      type: String,
+      trim: true
+    },
+    requiredResources: {
+      type: String,
+      trim: true
+    },
+    posterUrl: {
+      type: String,
+      trim: true
+    },
     registrationOpensAt: Date,
     registrationClosesAt: Date,
     status: {

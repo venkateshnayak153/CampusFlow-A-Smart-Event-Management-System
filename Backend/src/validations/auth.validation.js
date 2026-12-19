@@ -60,3 +60,17 @@ export function validateChangePassword(req) {
 
   return errors;
 }
+
+export function validateForgotPassword(req) {
+  return isEmail(req.body?.email) ? [] : [{ field: 'email', message: 'Valid email address is required' }];
+}
+
+export function validateResetPassword(req) {
+  const errors = [];
+  const { token, password } = req.body || {};
+  if (!isNonEmptyString(token)) errors.push({ field: 'token', message: 'Reset token is required' });
+  if (typeof password !== 'string' || password.length < 8) {
+    errors.push({ field: 'password', message: 'Password must be at least 8 characters long' });
+  }
+  return errors;
+}

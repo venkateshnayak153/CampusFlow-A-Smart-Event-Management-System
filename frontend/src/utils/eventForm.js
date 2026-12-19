@@ -78,3 +78,17 @@ export function droppedFields(sent, saved) {
     return sent[key] && saved?.[key] !== sent[key]
   }).map(([, label]) => label)
 }
+
+/** The schedule errors that can be known while the person is still typing. Empty values stay quiet. */
+export function scheduleErrors(f) {
+  const start = toIso(f.date, f.startTime)
+  const end = toIso(f.date, f.endTime)
+  const minutes = start && end ? (new Date(end) - new Date(start)) / 60000 : null
+  return {
+    date: f.date && start && new Date(start) <= new Date() ? 'The start must be in the future.' : undefined,
+    startTime: f.date && f.startTime && start && new Date(start) <= new Date() ? 'The start must be in the future.' : undefined,
+    endTime: minutes === null ? undefined
+      : minutes <= 0 ? 'The end time must be after the start time.'
+        : (minutes < MIN_EVENT_MINUTES || minutes > MAX_EVENT_MINUTES) ? 'Events last 15 minutes to 12 hours.' : undefined,
+  }
+}

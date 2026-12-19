@@ -40,6 +40,7 @@ export const env = {
   SMTP_PASS: process.env.SMTP_PASS || '',
   MAIL_FROM: process.env.MAIL_FROM || 'CampusFlow <no-reply@college.edu>',
 
+  PUBLIC_API_URL: (process.env.PUBLIC_API_URL || `http://localhost:${parseInt(process.env.PORT, 10) || 5000}`).replace(/\/$/, ''),
   APP_BASE_URL: process.env.APP_BASE_URL || 'http://localhost:5173',
   ALLOWED_EMAIL_DOMAINS: allowedDomainsRaw.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
   CORS_ORIGINS: corsOriginsRaw.split(',').map((o) => o.trim()).filter(Boolean),

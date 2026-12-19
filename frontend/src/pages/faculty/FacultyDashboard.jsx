@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Alert, Box, Button, Typography } from '@mui/material'
 import { CheckCircle2, Hourglass, XCircle } from 'lucide-react'
 import { AnalyticsCard, PageHeader, Section, StatusBadge } from '../../components/common/Basics.jsx'
-import { LoadingSpinner } from '../../components/common/Feedback.jsx'
+import { ErrorState, LoadingSpinner } from '../../components/common/Feedback.jsx'
 import EventCard from '../../components/events/EventCard.jsx'
 import { useAsync } from '../../hooks/useAsync.js'
 import { approvalApi, eventApi } from '../../services/index.js'
@@ -19,6 +19,7 @@ export default function FacultyDashboard() {
     ])
     return { approvals, events }
   }, [])
+  if (state.error) return <ErrorState error={state.error} onRetry={state.reload} />
   if (!state.data) return <LoadingSpinner />
   const { approvals, events } = state.data
   const list = approvals.data?.map(toApproval)

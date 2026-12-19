@@ -23,7 +23,7 @@ const router = Router();
 router.post(
   '/',
   authenticate,
-  authorize(ROLES.STUDENT),
+  authorize(ROLES.FACULTY),
   validate(validateSubmitClub),
   submitClub
 );

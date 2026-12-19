@@ -1,12 +1,23 @@
 import { newId } from '../db.js'
-import { audit, brief, fail, find, notify, organises, paginate, publicUser, requireUser } from '../helpers.js'
+import { audit, brief, fail, find, notify, paginate, publicUser, requireUser } from '../helpers.js'
 
 const viewClub = (db, club) => ({ ...club, organisers: club.organisers.map((id) => brief(db, id)).filter(Boolean) })
-const myClub = (ctx) => {
-  const user = requireUser(ctx)
+// Faculty who coordinate or created a club (and admins) manage it. Students never do.
+const manages = (user, club) => user.role === 'admin' || club.createdBy === user._id
+  || club.facultyCoordinators.some((f) => f.email === user.email)
+const manageClub = (ctx) => {
+  const user = requireUser(ctx, 'faculty', 'admin')
   const club = find(ctx.db.clubs, ctx.params.id, 'Club')
-  if (!organises(ctx.db, user, club._id)) fail(403, 'FORBIDDEN', 'You are not an organiser of this club.')
+  if (!manages(user, club)) fail(403, 'FORBIDDEN', 'Only the club’s faculty can do that.')
   return club
+}
+/** Looks up accounts by email and checks each has the expected role, like the server does. */
+const usersByEmail = (db, emails, role, label) => {
+  const wanted = [...new Set((emails || []).map((e) => String(e).trim().toLowerCase()).filter(Boolean))]
+  const found = wanted.map((e) => db.users.find((u) => u.email === e && u.role === role))
+  const missing = wanted.filter((_, i) => !found[i])
+  if (missing.length) fail(400, 'VALIDATION_ERROR', `No registered ${label} account for: ${missing.join(', ')}.`)
+  return found
 }
 const TRANSITIONS = {
   open: [['submitted'], 'admin_review', 'CLUB_OPENED'],
@@ -19,37 +30,55 @@ const TRANSITIONS = {
 export const adminRoutes = [
   ['GET /clubs/mine', (ctx) => {
     const user = requireUser(ctx)
+    if (user.role === 'faculty') return ctx.db.clubs.filter((c) => manages(user, c)).map((c) => viewClub(ctx.db, c))
     return ctx.db.clubs.filter((c) => c.organisers.includes(user._id))
   }],
   ['GET /clubs', ({ db }) => db.clubs.filter((c) => c.status === 'active')],
   ['GET /clubs/:id', (ctx) => { requireUser(ctx); return viewClub(ctx.db, find(ctx.db.clubs, ctx.params.id, 'Club')) }],
+  // Only faculty form clubs: they pick the coordinator(s) (themselves by default) and the student organiser(s).
   ['POST /clubs', (ctx) => {
     const { db, body } = ctx
-    const user = requireUser(ctx, 'student')
+    const user = requireUser(ctx, 'faculty')
     if (db.clubs.some((c) => c.name.toLowerCase() === body.name.toLowerCase())) fail(409, 'CONFLICT', 'A club with this name already exists.')
-    const club = { ...body, _id: newId(db), status: 'submitted', organisers: [user._id], createdAt: new Date().toISOString(), resubmitCount: 0 }
+    const faculty = usersByEmail(db, body.facultyEmails?.length ? body.facultyEmails : [user.email], 'faculty', 'faculty')
+    const students = usersByEmail(db, body.organiserEmails, 'student', 'student')
+    if (!students.length) fail(400, 'VALIDATION_ERROR', 'Assign at least one student organiser.')
+    const club = {
+      _id: newId(db), name: body.name, description: body.description, department: body.department,
+      status: 'submitted', createdBy: user._id, organisers: students.map((s) => s._id),
+      facultyCoordinators: faculty.map((f) => ({ name: f.name, email: f.email, verified: false })),
+      createdAt: new Date().toISOString(), submittedAt: new Date().toISOString(), resubmitCount: 0,
+    }
     db.clubs.push(club)
+    notify(db, club.organisers, 'club_status', 'You were assigned to a club', `${user.name} made you an organiser of ${club.name}. It is waiting for administrator verification.`)
     audit(db, ctx, 'CLUB_SUBMITTED', 'club', club._id, { name: club.name })
-    return club
+    return viewClub(db, club)
   }],
   ['PATCH /clubs/:id', (ctx) => {
-    const club = myClub(ctx)
-    const { name, description, department, facultyCoordinators } = ctx.body
-    Object.assign(club, { name, description, department, facultyCoordinators })
-    return club
+    const club = manageClub(ctx)
+    if (!['rejected', 'submitted'].includes(club.status)) fail(409, 'INVALID_STATE', 'Club can only be edited while in rejected or submitted status.')
+    const { name, description, department, facultyEmails, organiserEmails } = ctx.body
+    if (name) club.name = name
+    if (description !== undefined) club.description = description
+    if (department !== undefined) club.department = department
+    if (facultyEmails?.length) {
+      club.facultyCoordinators = usersByEmail(ctx.db, facultyEmails, 'faculty', 'faculty').map((f) => ({ name: f.name, email: f.email, verified: false }))
+    }
+    if (organiserEmails?.length) club.organisers = usersByEmail(ctx.db, organiserEmails, 'student', 'student').map((s) => s._id)
+    return viewClub(ctx.db, club)
   }],
   ['POST /clubs/:id/resubmit', (ctx) => {
-    const club = myClub(ctx)
+    const club = manageClub(ctx)
     if (club.status !== 'rejected') fail(409, 'INVALID_STATE', 'Only rejected clubs can be resubmitted.')
     Object.assign(club, { status: 'submitted', resubmitCount: (club.resubmitCount || 0) + 1 })
-    return club
+    return viewClub(ctx.db, club)
   }],
   ['POST /clubs/:id/organisers', (ctx) => {
-    const club = myClub(ctx)
-    const added = ctx.db.users.find((u) => u.email === ctx.body.email.toLowerCase() && u.role === 'student')
-    if (!added) fail(404, 'NOT_FOUND', 'No student has that email address.')
-    if (!club.organisers.includes(added._id)) club.organisers.push(added._id)
-    return club
+    const club = manageClub(ctx)
+    const [added] = usersByEmail(ctx.db, [ctx.body.email], 'student', 'student')
+    if (club.organisers.includes(added._id)) fail(409, 'CONFLICT', 'User is already an organiser of this club.')
+    club.organisers.push(added._id)
+    return viewClub(ctx.db, club)
   }],
   ['GET /admin/clubs', (ctx) => {
     requireUser(ctx, 'admin')

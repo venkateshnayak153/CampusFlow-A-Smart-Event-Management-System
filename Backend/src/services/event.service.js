@@ -148,8 +148,9 @@ export const eventService = {
     const requiresAdminApproval =
       (data.budget || 0) > TUNABLE.BUDGET_ADMIN_THRESHOLD || !!data.externalGuests;
 
+    const { posterUrl, seatsLeft, status, ...clientFields } = data;
     const event = await Event.create({
-      ...data,
+      ...clientFields,
       createdBy: userId,
       status: EVENT_STATUS.DRAFT,
       audienceKeys,
@@ -175,7 +176,11 @@ export const eventService = {
     if (!club) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Club not found');
     }
-    if (user.role !== 'admin' && !isOrganiserOf(club, user._id)) {
+    // Reviewers need the same check the organiser sees: admins, and the club's own coordinators
+    const isCoordinator =
+      user.role === 'faculty' &&
+      (club.facultyCoordinators || []).some((c) => c.email === String(user.email).toLowerCase());
+    if (user.role !== 'admin' && !isCoordinator && !isOrganiserOf(club, user._id)) {
       throw new AppError(ERROR_CODES.FORBIDDEN, 403, 'You are not an organiser of this club.');
     }
 
@@ -317,11 +322,22 @@ export const eventService = {
     if (updates.venueId) event.venueId = updates.venueId;
     if (updates.start) event.start = new Date(updates.start);
     if (updates.end) event.end = new Date(updates.end);
+    if (!(event.end > event.start)) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'End time must be after start time', [
+        { field: 'end', message: 'End time must be after start time' }
+      ]);
+    }
     if (updates.expectedTurnout !== undefined) event.expectedTurnout = updates.expectedTurnout;
     if (updates.seatLimit !== undefined) event.seatLimit = updates.seatLimit;
     if (updates.budget !== undefined) event.budget = updates.budget;
     if (updates.externalGuests !== undefined) event.externalGuests = updates.externalGuests;
     if (updates.guestDetails !== undefined) event.guestDetails = updates.guestDetails;
+    if (updates.eligibility !== undefined) event.eligibility = updates.eligibility;
+    if (updates.rules !== undefined) event.rules = updates.rules;
+    if (updates.requiredResources !== undefined) event.requiredResources = updates.requiredResources;
+    if (updates.registrationClosesAt !== undefined) {
+      event.registrationClosesAt = updates.registrationClosesAt ? new Date(updates.registrationClosesAt) : undefined;
+    }
 
     if (updates.audience) {
       event.audience = updates.audience;

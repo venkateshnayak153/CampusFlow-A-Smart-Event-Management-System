@@ -7,40 +7,90 @@ import {
   APPROVAL_STATUS,
   APPROVAL_DECISION,
   APPROVER_TYPE,
-  AUDIT_ACTIONS
+  AUDIT_ACTIONS,
+  ROLES
 } from '../config/constants.js';
 import { auditService } from './audit.service.js';
 import { clockService } from './clock.service.js';
+import { notificationService } from './notification.service.js';
 import { notifierService } from './notifier.service.js';
 import { CLUB_TRANSITIONS, assertValidTransition } from './transitions/stateTransitions.js';
 import { AppError } from '../errors/AppError.js';
 import { ERROR_CODES } from '../errors/errorCodes.js';
 
+const sameId = (a, b) => String(a) === String(b);
+
+/** A club's faculty coordinators, the faculty member who created it, and admins can manage it. */
+function canManage(club, user) {
+  if (user.role === ROLES.ADMIN) return true;
+  if (user.role !== ROLES.FACULTY) return false;
+  const email = String(user.email).toLowerCase();
+  return sameId(club.createdBy, user._id) || club.facultyCoordinators.some((c) => c.email === email);
+}
+
+function assertCanManage(club, user, action) {
+  if (!canManage(club, user)) {
+    throw new AppError(ERROR_CODES.FORBIDDEN, 403, `Only the club's faculty can ${action}.`);
+  }
+}
+
+/** Looks up active users by email and checks each one has the expected role. */
+async function resolveUsers(emails, role, label) {
+  const wanted = [...new Set((emails || []).map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
+  const found = await User.find({ email: { $in: wanted }, isActive: true });
+  const byEmail = new Map(found.map((u) => [u.email, u]));
+  const problems = wanted.filter((e) => !byEmail.has(e) || byEmail.get(e).role !== role);
+  if (problems.length) {
+    throw new AppError(
+      ERROR_CODES.VALIDATION_ERROR,
+      400,
+      `No registered ${label} account for: ${problems.join(', ')}.`
+    );
+  }
+  return wanted.map((e) => byEmail.get(e));
+}
+
+const asCoordinator = (u) => ({ name: u.name, email: u.email, verifiedAt: null });
+
 export const clubService = {
-  async submitClub({ name, description, department, facultyCoordinators, creatorId, meta = {} }) {
-    const emails = facultyCoordinators.map((c) => c.email.toLowerCase());
-    if (emails.length > 1 && emails[0] === emails[1]) {
-      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'Faculty coordinator emails must be distinct.');
+  /**
+   * Faculty form a club: they pick the faculty coordinator(s) (themselves by default)
+   * and the student organiser(s). The club still goes to the administrator for verification.
+   */
+  async submitClub({ name, description, department, facultyEmails, organiserEmails, creator, meta = {} }) {
+    const coordinatorEmails = facultyEmails && facultyEmails.length ? facultyEmails : [creator.email];
+    const faculty = await resolveUsers(coordinatorEmails, ROLES.FACULTY, 'faculty');
+    const students = await resolveUsers(organiserEmails, ROLES.STUDENT, 'student');
+    if (faculty.length < 1 || faculty.length > 2) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'A club needs 1 or 2 faculty coordinators.');
+    }
+    if (students.length < 1) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'Assign at least one student organiser.');
     }
 
-    const club = await Club.create({
-      name,
-      description,
-      department,
-      organisers: [creatorId],
-      facultyCoordinators: facultyCoordinators.map((c) => ({
-        name: c.name,
-        email: c.email.toLowerCase(),
-        verifiedAt: null
-      })),
-      status: CLUB_STATUS.SUBMITTED,
-      submittedAt: clockService.now()
-    });
+    let club;
+    try {
+      club = await Club.create({
+        name,
+        description,
+        department,
+        createdBy: creator._id,
+        organisers: students.map((s) => s._id),
+        facultyCoordinators: faculty.map(asCoordinator),
+        status: CLUB_STATUS.SUBMITTED,
+        submittedAt: clockService.now()
+      });
+    } catch (err) {
+      if (err.code === 11000) {
+        throw new AppError(ERROR_CODES.CONFLICT, 409, 'A club with this name already exists.');
+      }
+      throw err;
+    }
 
     await auditService.log({
       actorType: 'user',
-      actorId: creatorId,
-      actorLabel: `User:${creatorId}`,
+      actorId: creator._id,
+      actorLabel: `User:${creator._id}`,
       action: AUDIT_ACTIONS.CLUB_SUBMITTED,
       entityType: 'club',
       entityId: club._id,
@@ -48,11 +98,24 @@ export const clubService = {
       meta
     });
 
+    await notificationService.notify(students.map((s) => s._id), {
+      type: 'club_status',
+      title: 'You were assigned to a club',
+      message: `${creator.name} made you an organiser of ${club.name}. It is waiting for administrator verification.`
+    });
+
     return club;
   },
 
-  async getMyClubs(userId) {
-    return Club.find({ organisers: userId }).sort({ updatedAt: -1 });
+  async getMyClubs(user) {
+    if (user.role === ROLES.FACULTY) {
+      return Club.find({
+        $or: [{ 'facultyCoordinators.email': String(user.email).toLowerCase() }, { createdBy: user._id }]
+      })
+        .populate('organisers', 'name email department')
+        .sort({ updatedAt: -1 });
+    }
+    return Club.find({ organisers: user._id }).sort({ updatedAt: -1 });
   },
 
   async getActiveClubs() {
@@ -66,9 +129,9 @@ export const clubService = {
     }
 
     if (club.status !== CLUB_STATUS.ACTIVE) {
-      const isOrganiser = currentUser && club.organisers.some((org) => org._id.toString() === currentUser._id.toString());
-      const isAdmin = currentUser && currentUser.role === 'admin';
-      if (!isOrganiser && !isAdmin) {
+      const isOrganiser = currentUser && club.organisers.some((org) => sameId(org._id, currentUser._id));
+      const isStaff = currentUser && canManage(club, currentUser);
+      if (!isOrganiser && !isStaff) {
         throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Club not found');
       }
     }
@@ -76,15 +139,12 @@ export const clubService = {
     return club;
   },
 
-  async editClub(clubId, updates, userId, meta = {}) {
+  async editClub(clubId, updates, user, meta = {}) {
     const club = await Club.findById(clubId);
     if (!club) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Club not found');
     }
-
-    if (!club.organisers.some((org) => org.toString() === userId.toString())) {
-      throw new AppError(ERROR_CODES.FORBIDDEN, 403, 'Only organisers can edit the club.');
-    }
+    assertCanManage(club, user, 'edit the club');
 
     if (club.status !== CLUB_STATUS.REJECTED && club.status !== CLUB_STATUS.SUBMITTED) {
       throw new AppError(
@@ -100,24 +160,31 @@ export const clubService = {
     if (updates.description !== undefined) club.description = updates.description;
     if (updates.department !== undefined) club.department = updates.department;
 
-    if (updates.facultyCoordinators) {
-      const emails = updates.facultyCoordinators.map((c) => c.email.toLowerCase());
-      if (emails.length > 1 && emails[0] === emails[1]) {
-        throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'Faculty coordinator emails must be distinct.');
+    if (Array.isArray(updates.facultyEmails) && updates.facultyEmails.length) {
+      const faculty = await resolveUsers(updates.facultyEmails, ROLES.FACULTY, 'faculty');
+      if (faculty.length > 2) {
+        throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'A club needs 1 or 2 faculty coordinators.');
       }
-      club.facultyCoordinators = updates.facultyCoordinators.map((c) => ({
-        name: c.name,
-        email: c.email.toLowerCase(),
-        verifiedAt: null
-      }));
+      club.facultyCoordinators = faculty.map(asCoordinator);
+    }
+    if (Array.isArray(updates.organiserEmails) && updates.organiserEmails.length) {
+      const students = await resolveUsers(updates.organiserEmails, ROLES.STUDENT, 'student');
+      club.organisers = students.map((s) => s._id);
     }
 
-    await club.save();
+    try {
+      await club.save();
+    } catch (err) {
+      if (err.code === 11000) {
+        throw new AppError(ERROR_CODES.CONFLICT, 409, 'A club with this name already exists.');
+      }
+      throw err;
+    }
 
     await auditService.log({
       actorType: 'user',
-      actorId: userId,
-      actorLabel: `User:${userId}`,
+      actorId: user._id,
+      actorLabel: `User:${user._id}`,
       action: AUDIT_ACTIONS.CLUB_UPDATED,
       entityType: 'club',
       entityId: club._id,
@@ -129,15 +196,12 @@ export const clubService = {
     return club;
   },
 
-  async resubmitClub(clubId, userId, meta = {}) {
+  async resubmitClub(clubId, user, meta = {}) {
     const club = await Club.findById(clubId);
     if (!club) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Club not found');
     }
-
-    if (!club.organisers.some((org) => org.toString() === userId.toString())) {
-      throw new AppError(ERROR_CODES.FORBIDDEN, 403, 'Only organisers can resubmit the club.');
-    }
+    assertCanManage(club, user, 'resubmit the club');
 
     assertValidTransition(club.status, CLUB_STATUS.SUBMITTED, CLUB_TRANSITIONS, 'Club');
 
@@ -149,8 +213,8 @@ export const clubService = {
 
     await auditService.log({
       actorType: 'user',
-      actorId: userId,
-      actorLabel: `User:${userId}`,
+      actorId: user._id,
+      actorLabel: `User:${user._id}`,
       action: AUDIT_ACTIONS.CLUB_RESUBMITTED,
       entityType: 'club',
       entityId: club._id,
@@ -162,22 +226,16 @@ export const clubService = {
     return club;
   },
 
-  async addOrganiser(clubId, email, userId, meta = {}) {
+  async addOrganiser(clubId, email, user, meta = {}) {
     const club = await Club.findById(clubId);
     if (!club) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Club not found');
     }
+    assertCanManage(club, user, 'add organisers');
 
-    if (!club.organisers.some((org) => org.toString() === userId.toString())) {
-      throw new AppError(ERROR_CODES.FORBIDDEN, 403, 'Only organisers can add new organisers.');
-    }
+    const [student] = await resolveUsers([email], ROLES.STUDENT, 'student');
 
-    const student = await User.findOne({ email: email.toLowerCase() });
-    if (!student) {
-      throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Student user with this email not found.');
-    }
-
-    if (club.organisers.some((org) => org.toString() === student._id.toString())) {
+    if (club.organisers.some((org) => sameId(org, student._id))) {
       throw new AppError(ERROR_CODES.CONFLICT, 409, 'User is already an organiser of this club.');
     }
 
@@ -186,8 +244,8 @@ export const clubService = {
 
     await auditService.log({
       actorType: 'user',
-      actorId: userId,
-      actorLabel: `User:${userId}`,
+      actorId: user._id,
+      actorLabel: `User:${user._id}`,
       action: AUDIT_ACTIONS.CLUB_ORGANISER_ADDED,
       entityType: 'club',
       entityId: club._id,
@@ -307,6 +365,11 @@ export const clubService = {
     });
 
     // Notify organisers
+    await notificationService.notify(club.organisers.map((o) => o._id), {
+      type: 'club_status',
+      title: 'Club status updated',
+      message: `${club.name} is now ${club.status}.`
+    });
     for (const org of club.organisers) {
       await notifierService.sendEmail({
         to: org.email,
@@ -371,6 +434,11 @@ export const clubService = {
     });
 
     // Notify organisers with reason
+    await notificationService.notify(club.organisers.map((o) => o._id), {
+      type: 'club_status',
+      title: 'Club status updated',
+      message: `${club.name} is now ${club.status}.`
+    });
     for (const org of club.organisers) {
       await notifierService.sendEmail({
         to: org.email,
@@ -415,6 +483,11 @@ export const clubService = {
     });
 
     // Notify organisers
+    await notificationService.notify(club.organisers.map((o) => o._id), {
+      type: 'club_status',
+      title: 'Club status updated',
+      message: `${club.name} is now ${club.status}.`
+    });
     for (const org of club.organisers) {
       await notifierService.sendEmail({
         to: org.email,
@@ -460,6 +533,11 @@ export const clubService = {
     });
 
     // Notify organisers
+    await notificationService.notify(club.organisers.map((o) => o._id), {
+      type: 'club_status',
+      title: 'Club status updated',
+      message: `${club.name} is now ${club.status}.`
+    });
     for (const org of club.organisers) {
       await notifierService.sendEmail({
         to: org.email,

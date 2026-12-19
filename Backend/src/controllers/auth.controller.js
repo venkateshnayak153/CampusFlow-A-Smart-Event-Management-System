@@ -60,3 +60,29 @@ export async function changePassword(req, res, next) {
     next(err);
   }
 }
+
+const metaOf = (req) => ({ ip: req.ip, userAgent: req.headers['user-agent'], requestId: req.id });
+
+export async function updateMe(req, res, next) {
+  try {
+    return sendSuccess(res, await authService.updateProfile(req.user._id, req.body || {}));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function forgotPassword(req, res, next) {
+  try {
+    return sendSuccess(res, await authService.forgotPassword(req.body.email));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resetPassword(req, res, next) {
+  try {
+    return sendSuccess(res, await authService.resetPassword({ ...req.body, meta: metaOf(req) }));
+  } catch (err) {
+    next(err);
+  }
+}

@@ -25,6 +25,7 @@ export const NAV = {
     items: [
       ['Dashboard', '/faculty', LayoutDashboard], ['Pending Approvals', '/faculty/pending', Hourglass],
       ['Approved Events', '/faculty/approved', CheckCircle2], ['Approval History', '/faculty/history', History],
+      ['Clubs', '/faculty/clubs', UsersRound],
       ...common('/faculty'),
     ],
   },

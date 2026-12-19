@@ -21,7 +21,7 @@ export default function ForgotPasswordPage() {
     } catch (err) {
       setStatus({
         busy: false, done: false,
-        error: err.code === 'ENDPOINT_UNAVAILABLE' ? 'Password reset is not available yet. Please contact your administrator.' : err.message,
+        error: err.message,
       })
     }
   }

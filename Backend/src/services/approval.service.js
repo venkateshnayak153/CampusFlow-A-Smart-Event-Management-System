@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { Approval } from '../models/Approval.js';
 import { Event } from '../models/Event.js';
 import { Club } from '../models/Club.js';
@@ -11,23 +10,14 @@ import {
   APPROVER_TYPE,
   EVENT_STATUS,
   ROLES,
-  AUDIT_ACTIONS,
-  TUNABLE
+  AUDIT_ACTIONS
 } from '../config/constants.js';
 import { auditService } from './audit.service.js';
 import { clockService } from './clock.service.js';
 import { notifierService } from './notifier.service.js';
+import { notificationService } from './notification.service.js';
 import { AppError } from '../errors/AppError.js';
 import { ERROR_CODES } from '../errors/errorCodes.js';
-
-/** Only hashes are stored. The raw token and code exist only in the emails. */
-function hashToken(token) {
-  return crypto.createHash('sha256').update(token + env.APPROVAL_TOKEN_PEPPER).digest('hex');
-}
-
-function hashOtp(approvalId, otp) {
-  return hashToken(`${approvalId}:${otp}`);
-}
 
 const formatIst = (date) =>
   date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
@@ -49,52 +39,26 @@ async function alreadyDecided(subjectId, round) {
   });
 }
 
-/** Loads the approval behind a link and checks that it can still be acted on. */
-async function findOpenApproval(token) {
-  const approval = await Approval.findOne({ tokenHash: hashToken(String(token)) });
-  if (!approval || approval.stage !== APPROVAL_STAGE.FACULTY_EVENT) {
-    fail(ERROR_CODES.TOKEN_INVALID, 404, 'This approval link is not valid.');
-  }
-  if (approval.status !== APPROVAL_STATUS.PENDING) {
-    await alreadyDecided(approval.subjectId, approval.round);
-  }
-  if (approval.tokenExpiresAt <= clockService.now()) {
-    fail(ERROR_CODES.TOKEN_EXPIRED, 410, 'This approval link has expired.');
-  }
-
-  const event = await Event.findById(approval.subjectId)
-    .populate('clubId', 'name department')
-    .populate('venueId', 'name building capacity');
-  if (!event) {
-    fail(ERROR_CODES.TOKEN_INVALID, 404, 'This approval link is not valid.');
-  }
-  if (event.status !== EVENT_STATUS.FACULTY_REVIEW || event.approvalRound !== approval.round) {
-    await alreadyDecided(approval.subjectId, approval.round);
-  }
-
-  return { approval, event };
-}
-
 async function emailAll(recipients, { subject, text, templateName, eventId }) {
   for (const to of recipients) {
-    await notifierService.sendEmail({ to, subject, text, templateName, entityType: 'event', entityId: eventId });
+    try {
+      await notifierService.sendEmail({ to, subject, text, templateName, entityType: 'event', entityId: eventId });
+    } catch {
+      // a mail failure is logged by the notifier and must not undo a saved decision
+    }
   }
 }
 
 export const approvalService = {
-  hashToken,
-
   /**
-   * Create one pending approval per faculty coordinator (brain.md Section 8.3).
+   * One pending approval per faculty coordinator. Coordinators decide inside CampusFlow while
+   * signed in, so the email is only a notice and carries no link that could approve anything.
    * Returns the emails to send, so nothing is sent unless every record was saved.
    */
   async createFacultyApprovals({ event, club, meta = {} }) {
-    const expiresAt = new Date(clockService.now().getTime() + TUNABLE.APPROVAL_LINK_TTL_HOURS * 3600000);
     const emails = [];
 
     for (const coordinator of club.facultyCoordinators) {
-      const token = crypto.randomBytes(32).toString('base64url');
-
       const approval = await Approval.create({
         subjectType: 'event',
         subjectId: event._id,
@@ -102,8 +66,6 @@ export const approvalService = {
         round: event.approvalRound,
         approverType: APPROVER_TYPE.FACULTY_EMAIL,
         approverEmail: coordinator.email,
-        tokenHash: hashToken(token),
-        tokenExpiresAt: expiresAt,
         status: APPROVAL_STATUS.PENDING
       });
 
@@ -128,8 +90,7 @@ export const approvalService = {
           `Expected turnout: ${event.expectedTurnout}`,
           'Clash check: passed',
           '',
-          `Review it here: ${env.APP_BASE_URL}/approve/${token}`,
-          `This link expires in ${TUNABLE.APPROVAL_LINK_TTL_HOURS} hours.`
+          `Sign in to CampusFlow with this email address to review and decide: ${env.APP_BASE_URL}/faculty/approvals`
         ].join('\n'),
         templateName: 'approval_request',
         entityType: 'event',
@@ -146,65 +107,8 @@ export const approvalService = {
     }
   },
 
-  /** Read only, so email scanners that open links change nothing. */
-  async validateLinkToken(token) {
-    const { event } = await findOpenApproval(token);
-    return { event };
-  },
-
-  async requestOtp(token, meta = {}) {
-    const { approval, event } = await findOpenApproval(token);
-    if (approval.otpAttempts >= TUNABLE.OTP_MAX_ATTEMPTS) {
-      fail(ERROR_CODES.OTP_LOCKED, 423, 'This link is locked after too many wrong codes.');
-    }
-
-    const now = clockService.now();
-    const otp = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
-
-    // The cooldown is part of the filter, so two quick clicks send only one code
-    const updated = await Approval.findOneAndUpdate(
-      {
-        _id: approval._id,
-        status: APPROVAL_STATUS.PENDING,
-        $or: [
-          { otpSentAt: null },
-          { otpSentAt: { $lte: new Date(now.getTime() - TUNABLE.OTP_RESEND_COOLDOWN_SECONDS * 1000) } }
-        ]
-      },
-      {
-        $set: {
-          otpHash: hashOtp(approval._id, otp),
-          otpExpiresAt: new Date(now.getTime() + TUNABLE.OTP_TTL_MINUTES * 60000),
-          otpSentAt: now,
-          otpAttempts: 0
-        }
-      },
-      { new: true }
-    );
-    if (!updated) {
-      fail(ERROR_CODES.OTP_COOLDOWN, 429, 'Please wait a minute before asking for another code.');
-    }
-
-    await auditService.log({
-      actorType: 'coordinator_link',
-      actorLabel: approval.approverEmail,
-      action: AUDIT_ACTIONS.APPROVAL_OTP_SENT,
-      entityType: 'approval',
-      entityId: approval._id,
-      meta
-    });
-
-    await emailAll([approval.approverEmail], {
-      subject: `Your approval code for ${event.title}`,
-      text: `Your one-time code is ${otp}. It expires in ${TUNABLE.OTP_TTL_MINUTES} minutes.`,
-      templateName: 'approval_otp',
-      eventId: event._id
-    });
-
-    return { sent: true };
-  },
-
-  async submitDecision({ token, otp, decision, comment, meta = {} }) {
+  /** A signed-in faculty coordinator decides on an event waiting in faculty review. */
+  async decideAsCoordinator({ eventId, user, decision, comment, meta = {} }) {
     if (!Object.values(APPROVAL_DECISION).includes(decision)) {
       fail(ERROR_CODES.VALIDATION_ERROR, 400, 'Decision must be approve, request_changes or reject.');
     }
@@ -213,45 +117,26 @@ export const approvalService = {
       fail(ERROR_CODES.VALIDATION_ERROR, 400, 'A comment is required for this decision.');
     }
 
-    const { approval, event } = await findOpenApproval(token);
+    const event = await Event.findById(eventId);
+    if (!event) fail(ERROR_CODES.NOT_FOUND, 404, 'Event not found');
+    if (event.status !== EVENT_STATUS.FACULTY_REVIEW) {
+      await alreadyDecided(event._id, event.approvalRound);
+    }
+
+    const approval = await Approval.findOne({
+      subjectType: 'event',
+      subjectId: event._id,
+      stage: APPROVAL_STAGE.FACULTY_EVENT,
+      round: event.approvalRound,
+      approverEmail: String(user.email).toLowerCase(),
+      status: APPROVAL_STATUS.PENDING
+    });
+    if (!approval) {
+      fail(ERROR_CODES.FORBIDDEN, 403, 'You are not a coordinator who can decide on this event.');
+    }
+
     const now = clockService.now();
-
-    if (typeof otp !== 'string' || !otp || !approval.otpHash || approval.otpExpiresAt <= now) {
-      fail(ERROR_CODES.OTP_REQUIRED, 401, 'Ask for a new code and enter it.');
-    }
-
-    // Count the attempt before comparing, so parallel guesses cannot exceed the limit
-    const attempt = await Approval.findOneAndUpdate(
-      {
-        _id: approval._id,
-        status: APPROVAL_STATUS.PENDING,
-        otpAttempts: { $lt: TUNABLE.OTP_MAX_ATTEMPTS }
-      },
-      { $inc: { otpAttempts: 1 } },
-      { new: true }
-    );
-    if (!attempt) {
-      fail(ERROR_CODES.OTP_LOCKED, 423, 'This link is locked after too many wrong codes.');
-    }
-
-    const actor = { actorType: 'coordinator_link', actorLabel: approval.approverEmail, meta };
-    const matches = crypto.timingSafeEqual(
-      Buffer.from(hashOtp(approval._id, otp)),
-      Buffer.from(attempt.otpHash)
-    );
-    if (!matches) {
-      await auditService.log({
-        ...actor,
-        action: AUDIT_ACTIONS.APPROVAL_OTP_FAILED,
-        entityType: 'approval',
-        entityId: approval._id
-      });
-      const attemptsLeft = TUNABLE.OTP_MAX_ATTEMPTS - attempt.otpAttempts;
-      if (attemptsLeft <= 0) {
-        fail(ERROR_CODES.OTP_LOCKED, 423, 'This link is locked after too many wrong codes.');
-      }
-      fail(ERROR_CODES.OTP_INVALID, 401, 'That code is not correct.', { attemptsLeft });
-    }
+    const actor = { actorType: 'user', actorId: user._id, actorLabel: user.email, meta };
 
     let change;
     let approvalStatus;
@@ -297,11 +182,11 @@ export const approvalService = {
           decision,
           comment: note,
           decidedAt: now,
-          decidedVia: 'email_link',
+          decidedVia: 'console',
           decidedIp: meta.ip,
-          decidedUserAgent: meta.userAgent
-        },
-        $unset: { otpHash: 1, otpExpiresAt: 1 }
+          decidedUserAgent: meta.userAgent,
+          approverUserId: user._id
+        }
       }
     );
     await Approval.updateMany(
@@ -340,6 +225,15 @@ export const approvalService = {
       [EVENT_STATUS.REJECTED]: 'was rejected'
     }[change.status];
 
+    await notificationService.notify(
+      organisers.map((u) => u._id),
+      {
+        type: `event_${decision === 'approve' ? 'approved' : decision === 'reject' ? 'rejected' : 'changes_requested'}`,
+        title: { approve: 'Event approved', reject: 'Event rejected', request_changes: 'Modifications requested' }[decision],
+        message: `"${event.title}" ${result}.${note ? ` ${note}` : ''}`,
+        eventId: event._id
+      }
+    );
     await emailAll(organisers.map((u) => u.email), {
       subject: `${event.title}: decision received`,
       text: `"${event.title}" ${result}.${note ? `\nComment: ${note}` : ''}`,
@@ -367,6 +261,12 @@ export const approvalService = {
         status: APPROVAL_STATUS.PENDING
       });
       const admins = await User.find({ role: ROLES.ADMIN, isActive: true });
+      await notificationService.notify(admins.map((u) => u._id), {
+        type: 'event_reminder',
+        title: 'Event awaiting approval',
+        message: `"${event.title}" passed faculty review and needs your approval.`,
+        eventId: event._id
+      });
       await emailAll(admins.map((u) => u.email), {
         subject: `Admin approval needed: ${event.title}`,
         text: `"${event.title}" passed faculty review and needs your approval.`,

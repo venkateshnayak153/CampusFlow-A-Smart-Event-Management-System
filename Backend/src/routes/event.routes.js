@@ -9,6 +9,7 @@ import {
   updateVolunteers,
   submitEvent
 } from '../controllers/event.controller.js';
+import { eventApprovals, cancelEvent, uploadPoster } from '../controllers/eventExtras.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import { validateCreateEvent, validateDryRunClash } from '../validations/event.validation.js';
@@ -35,6 +36,10 @@ router.post('/:id/submit', authenticate, submitEvent);
 router.patch('/:id', authenticate, updateDraft);
 router.delete('/:id', authenticate, deleteDraft);
 router.put('/:id/volunteers', authenticate, updateVolunteers);
+
+router.post('/:id/cancel', authenticate, cancelEvent);
+router.get('/:id/approvals', authenticate, eventApprovals);
+router.post('/:id/poster', authenticate, uploadPoster);
 
 // Clash dry-run
 router.post('/check', authenticate, validate(validateDryRunClash), dryRunClash);
