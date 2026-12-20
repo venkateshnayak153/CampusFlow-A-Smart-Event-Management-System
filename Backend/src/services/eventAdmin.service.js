@@ -91,9 +91,18 @@ export const eventAdminService = {
     const rows = await Approval.find(filter).select(SAFE_APPROVAL).sort({ createdAt: -1 }).lean();
     const events = await Event.find({ _id: { $in: rows.map((r) => r.subjectId) } }).populate(POPULATE).lean();
     const byId = new Map(events.map((e) => [String(e._id), e]));
+    const seen = new Set();
     return rows
       .map((r) => ({ ...r, event: byId.get(String(r.subjectId)) || null }))
-      .filter((r) => r.event);
+      .filter((r) => {
+        if (!r.event) return false;
+        if (status !== 'expired') return true;
+        // Expired records stay on file after an override, so list only events still waiting
+        // for a decision, once each even when both coordinators' approvals expired
+        if (r.event.status !== EVENT_STATUS.FACULTY_REVIEW || seen.has(String(r.subjectId))) return false;
+        seen.add(String(r.subjectId));
+        return true;
+      });
   },
 
   /** Administrator decision on an event in admin_review. Guarded so the first decision wins. */
@@ -104,7 +113,23 @@ export const eventAdminService = {
     }
     const event = await Event.findById(eventId);
     if (!event) fail(ERROR_CODES.NOT_FOUND, 404, 'Event not found');
-    if (event.status !== EVENT_STATUS.ADMIN_REVIEW) {
+
+    // Normal case: the event is in admin review. Override case: the faculty stage expired with
+    // no decision, so the event is still in faculty review and the admin may decide directly.
+    const fromFacultyStage = event.status === EVENT_STATUS.FACULTY_REVIEW;
+    if (fromFacultyStage) {
+      const facultyFilter = {
+        subjectType: 'event',
+        subjectId: event._id,
+        stage: APPROVAL_STAGE.FACULTY_EVENT,
+        round: event.approvalRound
+      };
+      const stillPending = await Approval.countDocuments({ ...facultyFilter, status: APPROVAL_STATUS.PENDING });
+      const hasExpired = await Approval.countDocuments({ ...facultyFilter, status: APPROVAL_STATUS.EXPIRED });
+      if (stillPending > 0 || hasExpired === 0) {
+        fail(ERROR_CODES.INVALID_TRANSITION, 409, 'Faculty review is still in progress for this event.');
+      }
+    } else if (event.status !== EVENT_STATUS.ADMIN_REVIEW) {
       fail(ERROR_CODES.INVALID_TRANSITION, 409, 'This event is not awaiting administrator review.');
     }
 
@@ -134,7 +159,7 @@ export const eventAdminService = {
     }
 
     const moved = await Event.findOneAndUpdate(
-      { _id: event._id, status: EVENT_STATUS.ADMIN_REVIEW, approvalRound: event.approvalRound },
+      { _id: event._id, status: event.status, approvalRound: event.approvalRound },
       { $set: change },
       { new: true }
     );
@@ -165,6 +190,9 @@ export const eventAdminService = {
     }
 
     const actor = { actorType: 'user', actorId: admin._id, actorLabel: admin.email, meta };
+    if (fromFacultyStage) {
+      await auditService.log({ ...actor, action: AUDIT_ACTIONS.ADMIN_OVERRIDE, entityType: 'event', entityId: event._id });
+    }
     await auditService.log({ ...actor, action: AUDIT_ACTIONS.APPROVAL_DECIDED, entityType: 'approval', entityId: updated?._id || event._id });
     const eventAction = {
       [EVENT_STATUS.PUBLISHED]: AUDIT_ACTIONS.EVENT_PUBLISHED,

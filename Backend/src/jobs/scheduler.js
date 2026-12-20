@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { Event } from '../models/Event.js';
 import { EVENT_STATUS } from '../config/constants.js';
+import { ticketReleaseService } from '../services/ticketRelease.service.js';
 
 export const scheduledJobs = {
   async runApprovalEscalation() {
@@ -10,7 +11,10 @@ export const scheduledJobs = {
   },
 
   async runTicketReleaseNotifier() {
-    logger.info('[CRON] Running ticketReleaseNotifier job');
+    const startedAt = Date.now();
+    const result = await ticketReleaseService.releaseDueTickets();
+    logger.info({ ...result, ms: Date.now() - startedAt }, '[CRON] ticketReleaseNotifier finished');
+    return result;
   },
 
   async runEventCompletion() {
