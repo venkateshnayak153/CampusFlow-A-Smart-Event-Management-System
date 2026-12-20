@@ -8,7 +8,7 @@ import {
   reinstateClub
 } from '../controllers/club.controller.js';
 import { adminQueue, adminDecision } from '../controllers/eventExtras.controller.js';
-import { getAuditLogs } from '../controllers/admin.controller.js';
+import { getAuditLogs, getStats } from '../controllers/admin.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { authorize } from '../middlewares/authorize.js';
 import { validate } from '../middlewares/validate.js';
@@ -36,5 +36,8 @@ router.post('/events/:id/reject', adminDecision('reject'));
 
 // Audit Trail
 router.get('/audit', getAuditLogs);
+
+// Dashboard and evaluation numbers
+router.get('/stats', getStats);
 
 export default router;
