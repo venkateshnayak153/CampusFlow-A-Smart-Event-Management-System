@@ -17,7 +17,7 @@ export default function EventSelector({ children }) {
         const event = events.find((e) => e.id === params.get('event')) || events[0]
         return (
           <>
-            <Box sx={{ maxWidth: 440, mb: 2.5 }}>
+            <Box sx={{ maxWidth: 440, mx: 'auto', mb: 2.5 }}>
               <FormInput name="event" label="Event" options={events.map((e) => [e.id, `${e.title} (${formatDate(e.start)})`])}
                 form={{ event: event.id }} onChange={(_, v) => setParams({ event: v })} />
             </Box>

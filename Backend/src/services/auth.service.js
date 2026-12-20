@@ -11,14 +11,29 @@ import { ERROR_CODES } from '../errors/errorCodes.js';
 import { AUDIT_ACTIONS, ROLES } from '../config/constants.js';
 
 const RESET_TTL_MINUTES = 30;
+
+// Which secret key unlocks self-registration for each privileged role.
+const ROLE_KEYS = {
+  [ROLES.FACULTY]: () => env.FACULTY_REGISTRATION_KEY,
+  [ROLES.ADMIN]: () => env.ADMIN_REGISTRATION_KEY
+};
+
+/** Constant-time comparison, so response timing reveals nothing about the key. */
+function keyMatches(expected, given) {
+  if (!expected || typeof given !== 'string') return false;
+  const a = crypto.createHash('sha256').update(expected).digest();
+  const b = crypto.createHash('sha256').update(given.trim()).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 const resetHash = (token) =>
   crypto.createHash('sha256').update(token + env.APPROVAL_TOKEN_PEPPER).digest('hex');
 
 export const authService = {
   /**
-   * Register a new student account
+   * Register a new account. Students sign up freely; faculty and admin accounts also
+   * need the secret key for that role.
    */
-  async register({ name, email, password, usn, department, year }) {
+  async register({ name, email, password, usn, department, year, role = ROLES.STUDENT, secretKey, meta = {} }) {
     // 1. Verify email domain matches ALLOWED_EMAIL_DOMAINS
     const domain = email.split('@')[1]?.toLowerCase();
     if (!env.ALLOWED_EMAIL_DOMAINS.includes(domain)) {
@@ -27,6 +42,31 @@ export const authService = {
         400,
         `Email domain must be one of: ${env.ALLOWED_EMAIL_DOMAINS.join(', ')}`
       );
+    }
+
+    // 1b. Faculty and admin sign-ups must present the secret key for that role
+    if (role !== ROLES.STUDENT) {
+      const expected = ROLE_KEYS[role]?.();
+      if (!ROLE_KEYS[role]) {
+        throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'This role cannot be self-registered.');
+      }
+      if (!keyMatches(expected, secretKey)) {
+        await auditService.log({
+          actorType: 'user',
+          actorId: null,
+          actorLabel: email,
+          action: AUDIT_ACTIONS.USER_REGISTER_REJECTED,
+          entityType: 'user',
+          entityId: null,
+          meta: { role, reason: expected ? 'Wrong secret key' : 'Role registration disabled', ...meta }
+        });
+        throw new AppError(
+          ERROR_CODES.FORBIDDEN,
+          403,
+          'Invalid secret key for this role.',
+          [{ field: 'secretKey', message: 'Invalid secret key for this role' }]
+        );
+      }
     }
 
     // 2. Check existing user
@@ -43,10 +83,9 @@ export const authService = {
       name,
       email: email.toLowerCase(),
       passwordHash,
-      role: ROLES.STUDENT,
-      usn,
+      role,
+      ...(role === ROLES.STUDENT && { usn, year }),
       department,
-      year,
       isActive: true
     });
 
@@ -57,7 +96,8 @@ export const authService = {
       actorLabel: user.email,
       action: AUDIT_ACTIONS.USER_REGISTERED,
       entityType: 'user',
-      entityId: user._id
+      entityId: user._id,
+      meta: { role, ...meta }
     });
 
     return {

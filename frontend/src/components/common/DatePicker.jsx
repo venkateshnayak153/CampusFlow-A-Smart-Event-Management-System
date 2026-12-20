@@ -19,7 +19,7 @@ export default function DatePicker({ value, onChange, marked = [] }) {
   const label = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)))
 
   return (
-    <Box sx={{ maxWidth: 360 }}>
+    <Box sx={{ maxWidth: 360, mx: 'auto' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <IconButton onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft size={20} /></IconButton>
         <Typography sx={{ fontWeight: 650 }}>{label}</Typography>

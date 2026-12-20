@@ -3,7 +3,10 @@ import { sendSuccess } from '../utils/response.js';
 
 export async function register(req, res, next) {
   try {
-    const user = await authService.register(req.body);
+    const user = await authService.register({
+      ...req.body,
+      meta: { ip: req.ip, userAgent: req.headers['user-agent'], requestId: req.id }
+    });
     return sendSuccess(res, user, 201);
   } catch (err) {
     next(err);

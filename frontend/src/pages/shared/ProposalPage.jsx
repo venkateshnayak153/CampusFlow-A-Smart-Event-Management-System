@@ -45,7 +45,7 @@ export default function ProposalPage({ area }) {
     <AsyncView state={state}>
       {(event) => {
         return (
-          <Box sx={{ maxWidth: 900, display: 'grid', gap: 2 }}>
+          <Box sx={{ maxWidth: 900, mx: 'auto', display: 'grid', gap: 2 }}>
             <Button onClick={() => navigate(-1)} sx={{ justifySelf: 'start' }}>← Back</Button>
             <EventDetailsCard event={event} badge={<StatusBadge status={event.status} />}>
               <Section title="Required resources"><Typography sx={{ whiteSpace: 'pre-line' }}>{event.requiredResources || 'Not provided.'}</Typography></Section>

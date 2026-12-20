@@ -1,4 +1,5 @@
 import { newId } from '../db.js'
+import { DEMO_REGISTRATION_KEYS } from '../accounts.js'
 import { audit, fail, publicUser, requireUser } from '../helpers.js'
 
 export const authRoutes = [
@@ -12,7 +13,11 @@ export const authRoutes = [
   ['POST /auth/register', ({ db, body }) => {
     const email = String(body.email).toLowerCase()
     if (db.users.some((u) => u.email === email)) fail(409, 'CONFLICT', 'An account with this email already exists.')
-    const user = { _id: newId(db), name: body.name, email, password: body.password, role: 'student', department: body.department, year: body.year, usn: body.usn, isActive: true, createdAt: new Date().toISOString() }
+    const role = body.role || 'student'
+    if (!['student', 'faculty', 'admin'].includes(role)) fail(400, 'VALIDATION_ERROR', 'Role must be one of: student, faculty, admin')
+    if (role !== 'student' && body.secretKey !== DEMO_REGISTRATION_KEYS[role]) fail(403, 'FORBIDDEN', 'Invalid secret key for this role.')
+    const isStudent = role === 'student'
+    const user = { _id: newId(db), name: body.name, email, password: body.password, role, department: body.department, year: isStudent ? body.year : undefined, usn: isStudent ? body.usn : undefined, isActive: true, createdAt: new Date().toISOString() }
     db.users.push(user)
     audit(db, { user }, 'USER_REGISTERED', 'user', user._id)
     return publicUser(user)

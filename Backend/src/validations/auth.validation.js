@@ -1,9 +1,18 @@
 import { isEmail, isNonEmptyString } from '../middlewares/validate.js';
-import { TUNABLE } from '../config/constants.js';
+import { ROLES, TUNABLE } from '../config/constants.js';
+
+// Roles a person may sign up as. Faculty and admin also need the matching secret key.
+export const SELF_REGISTER_ROLES = [ROLES.STUDENT, ROLES.FACULTY, ROLES.ADMIN];
 
 export function validateRegister(req) {
   const errors = [];
-  const { name, email, password, usn, department, year } = req.body || {};
+  const { name, email, password, usn, department, year, role, secretKey } = req.body || {};
+
+  if (role !== undefined && !SELF_REGISTER_ROLES.includes(role)) {
+    errors.push({ field: 'role', message: `Role must be one of: ${SELF_REGISTER_ROLES.join(', ')}` });
+  } else if ((role === ROLES.FACULTY || role === ROLES.ADMIN) && !isNonEmptyString(secretKey)) {
+    errors.push({ field: 'secretKey', message: 'The secret key is required for this role' });
+  }
 
   if (!isNonEmptyString(name) || name.trim().length < 2) {
     errors.push({ field: 'name', message: 'Name must be at least 2 characters long' });

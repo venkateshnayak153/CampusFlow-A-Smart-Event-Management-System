@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Box, Button, Chip, Container, TextField } from '@mui/material'
 import { FilterBar, FilterDropdown, PageHeader, Pager, SearchBar, StatusBadge } from '../../components/common/Basics.jsx'
 import { AsyncView, EmptyState } from '../../components/common/Feedback.jsx'
+import { CalendarX } from 'lucide-react'
 import EventCard from '../../components/events/EventCard.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useAsync } from '../../hooks/useAsync.js'
@@ -74,7 +75,10 @@ export default function ExploreEventsPage({ isPublic }) {
     <>
       <PageHeader title="Explore Events" subtitle="Find upcoming events across campus." />
       <AsyncView state={state}>
-        {({ events, regs }) => <Results events={events} regs={regs} user={isPublic ? null : user} base={isPublic ? '/events' : '/student/events'} />}
+        {({ events, regs }) => (events.length
+          // Nothing published at all: say so plainly instead of showing filters that cannot match anything
+          ? <Results events={events} regs={regs} user={isPublic ? null : user} base={isPublic ? '/events' : '/student/events'} />
+          : <EmptyState icon={CalendarX} title="No upcoming events" message="New events will appear here as soon as they are published. Please check back soon." />)}
       </AsyncView>
     </>
   )

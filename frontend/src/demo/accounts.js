@@ -1,11 +1,14 @@
 // Public sample credentials. They only work in demo mode, inside your own browser.
 export const DEMO_PASSWORD = 'Demo@123'
 
+// Secret keys for trying faculty / admin self-registration in demo mode.
+export const DEMO_REGISTRATION_KEYS = { faculty: 'FACULTY-KEY-2026', admin: 'ADMIN-KEY-2026' }
+
 export const DEMO_ACCOUNTS = [
-  { label: 'Student', email: 'student@campusflow.demo' },
-  { label: 'Organiser', email: 'organiser@campusflow.demo' },
-  { label: 'Faculty', email: 'faculty@campusflow.demo' },
-  { label: 'Administrator', email: 'admin@campusflow.demo' },
+  { label: 'Student', role: 'student', email: 'student@campusflow.demo' },
+  { label: 'Organiser', role: 'student', email: 'organiser@campusflow.demo' },
+  { label: 'Faculty', role: 'faculty', email: 'faculty@campusflow.demo' },
+  { label: 'Administrator', role: 'admin', email: 'admin@campusflow.demo' },
 ]
 
 /** Sample tickets for the live event, so the scanner can be tried without a camera. */

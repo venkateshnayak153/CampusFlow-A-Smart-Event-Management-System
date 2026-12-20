@@ -17,7 +17,7 @@ export default function NotificationsPage({ area }) {
   else body = <Box sx={{ display: 'grid', gap: 1.5 }}>{slice.map((n) => <NotificationCard key={n.id} item={n} area={area} />)}</Box>
 
   return (
-    <Box sx={{ maxWidth: 780 }}>
+    <Box sx={{ maxWidth: 780, mx: 'auto' }}>
       <PageHeader title="Notifications" subtitle={`${unread} unread`}
         actions={<Button variant="outlined" disabled={!unread} onClick={() => markAllRead().catch((e) => toast.error(e.message))}>Mark All as Read</Button>} />
       {body}

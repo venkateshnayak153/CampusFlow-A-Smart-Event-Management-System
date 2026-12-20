@@ -67,7 +67,9 @@ export default function App() {
           <Route path="events" element={<ExploreEventsPage isPublic />} />
           <Route path="events/:id" element={<EventDetailsPage isPublic />} />
           <Route path="login" element={<LoginPage />} />
+          <Route path="login/:role" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
+          <Route path="register/:role" element={<RegisterPage />} />
           <Route path="forgot-password" element={<ForgotPasswordPage />} />
           <Route path="reset-password/:token" element={<ResetPasswordPage />} />
           <Route path="*" element={<NotFoundPage />} />

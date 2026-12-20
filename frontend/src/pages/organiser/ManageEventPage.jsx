@@ -47,7 +47,7 @@ export default function ManageEventPage() {
   return (
     <AsyncView state={state}>
       {(event) => (
-        <Box sx={{ maxWidth: 900, display: 'grid', gap: 2 }}>
+        <Box sx={{ maxWidth: 900, mx: 'auto', display: 'grid', gap: 2 }}>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             {event.status === 'draft' && <>
               <Button variant="contained" onClick={submit}>Submit for Approval</Button>

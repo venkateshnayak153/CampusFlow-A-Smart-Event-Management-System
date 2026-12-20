@@ -7,7 +7,7 @@ import { DEMO_MODE } from '../../services/config.js'
 export default function QrTicket({ registration, ticket, studentName }) {
   const event = registration.event || ticket?.event || {}
   return (
-    <Card sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, maxWidth: 680 }}>
+    <Card sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, maxWidth: 680, mx: 'auto' }}>
       <Box sx={{ p: 3, flex: 1 }}>
         <Typography variant="overline" color="primary">CampusFlow Ticket</Typography>
         <Typography variant="h6" gutterBottom>{event.title}</Typography>

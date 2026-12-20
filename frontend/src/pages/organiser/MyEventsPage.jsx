@@ -24,7 +24,7 @@ function List({ events }) {
       <Tabs value={tab} onChange={(_, v) => { setTab(v); setPage(1) }} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 2 }}>
         {TABS.map(([key, label, s]) => <Tab key={key} value={key} label={`${label} (${events.filter((e) => s.includes(e.status)).length})`} />)}
       </Tabs>
-      <Box sx={{ maxWidth: 360, mb: 2 }}><SearchBar value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder="Search my events" /></Box>
+      <Box sx={{ maxWidth: 360, mx: 'auto', mb: 2 }}><SearchBar value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder="Search my events" /></Box>
       {slice.length ? (
         <Box className="cf-grid">
           {slice.map((e) => (

@@ -25,3 +25,8 @@ npm run dev:backend       # uses .env.backend, talks to the API above
 Seeded accounts all use the password `Demo@12345`: `admin@git.edu`, `faculty@git.edu`, `organiser@students.git.edu`, `student@students.git.edu`.
 
 Faculty coordinators and administrators approve events inside the app while signed in; emails are notices only. Without SMTP settings, in development the email body (including password-reset links) is printed in the backend log.
+
+
+## Signing in
+
+Each role has its own page: `/login/student`, `/login/faculty` and `/login/admin` (the tabs on the page switch between them). Opening `/faculty` or `/admin` while signed out sends you to the matching page. Only students can self-register (`/register`); faculty and admin accounts are created by an administrator.

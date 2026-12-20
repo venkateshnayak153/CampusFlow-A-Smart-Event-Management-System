@@ -37,6 +37,10 @@ export const registrationApi = {
   ticket: (id) => api.get(`/registrations/${id}/ticket`),
   roster: (eventId) => fetchAll(`/events/${eventId}/registrations`),
   attendance: (eventId) => api.get(`/events/${eventId}/attendance`),
+  scans: async (eventId) => {
+    const { data } = await api.list(`/events/${eventId}/checkins`, { limit: 10 })
+    return Array.isArray(data) ? data : data?.items || []
+  },
   scan: (eventId, qrText) => api.post('/checkin/scan', { eventId, qrText }),
 }
 
@@ -73,6 +77,7 @@ export const adminApi = {
   clubs: (status) => fetchAll('/admin/clubs', { status }),
   clubAction: (id, action, reason) => api.post(`/admin/clubs/${id}/${action}`, reason ? { reason } : {}),
   audit: (params) => api.list('/admin/audit', params),
+  stats: () => api.get('/admin/stats'),
 }
 
 export const notificationApi = {

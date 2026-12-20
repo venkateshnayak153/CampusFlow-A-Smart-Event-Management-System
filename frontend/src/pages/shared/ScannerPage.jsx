@@ -9,7 +9,7 @@ import { useAsync } from '../../hooks/useAsync.js'
 import { useQrScanner } from '../../hooks/useQrScanner.js'
 import { eventApi, registrationApi } from '../../services/index.js'
 import { idOf, toEvent } from '../../utils/models.js'
-import { formatDate } from '../../utils/format.js'
+import { formatDate, formatTime, titleCase } from '../../utils/format.js'
 import { DEMO_MODE } from '../../services/config.js'
 import { LIVE_EVENT_ID, SAMPLE_TICKETS } from '../../demo/accounts.js'
 
@@ -22,6 +22,28 @@ function useScannableEvents() {
     const mine = new Set(activeClubs.map((c) => c._id))
     return published.filter((e) => mine.has(e.clubKey) || (e.volunteers || []).some((v) => idOf(v) === user.id))
   }, [user.id, activeClubs.length])
+}
+
+/** The server's own log of the latest scans for this event, refreshed after every scan. */
+function RecentScans({ eventId, refreshKey }) {
+  const state = useAsync(() => registrationApi.scans(eventId).catch(() => []), [eventId, refreshKey])
+  const rows = state.data || []
+  return (
+    <Section title="Recent scans">
+      {!rows.length ? <Typography color="text.secondary">No scans recorded yet.</Typography> : (
+        <Box sx={{ display: 'grid', gap: 1 }}>
+          {rows.map((r) => (
+            <Box key={r._id} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+              <Typography variant="body2">{r.studentId?.name || 'Unknown ticket'}{r.studentId?.usn ? ` (${r.studentId.usn})` : ''}</Typography>
+              <Typography variant="body2" color={r.result === 'OK' ? 'success.main' : 'error.main'} sx={{ whiteSpace: 'nowrap' }}>
+                {r.result === 'OK' ? 'Verified' : titleCase(String(r.result).toLowerCase())} · {formatTime(r.scannedAt)}
+              </Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Section>
+  )
 }
 
 function Scanner({ events }) {
@@ -83,6 +105,7 @@ function Scanner({ events }) {
       </Box>
       <Box sx={{ display: 'grid', gap: 2, alignContent: 'start' }}>
         <Section title="Verification result"><ScanResult outcome={outcome} /></Section>
+        <RecentScans eventId={eventId} refreshKey={outcome?.at?.getTime() || 0} />
         <Section title="Instructions">
           <Box component="ol" sx={{ m: 0, pl: 2.5 }}>
             <li>Choose the event you are checking people into.</li>

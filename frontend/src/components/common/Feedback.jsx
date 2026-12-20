@@ -1,5 +1,5 @@
 import { Box, Button, CircularProgress, Typography } from '@mui/material'
-import { AlertTriangle, Inbox, PlugZap } from 'lucide-react'
+import { AlertTriangle, Inbox, PlugZap, WifiOff } from 'lucide-react'
 
 export function LoadingSpinner({ label = 'Loading…' }) {
   return (
@@ -27,6 +27,15 @@ export function ErrorState({ error, onRetry }) {
       <EmptyState icon={PlugZap} title="Not available yet"
         message="The CampusFlow server does not provide this feature yet. It will appear here once the backend supports it."
         action={onRetry && <Button variant="outlined" onClick={onRetry}>Check again</Button>} />
+    )
+  }
+  if (error?.code === 'NETWORK_ERROR') {
+    return (
+      <Box role="alert">
+        <EmptyState icon={WifiOff} title="Can’t connect to the server"
+          message="We couldn’t reach CampusFlow. Check that the server is running and your connection works, then try again."
+          action={onRetry && <Button variant="contained" onClick={onRetry}>Try again</Button>} />
+      </Box>
     )
   }
   return (

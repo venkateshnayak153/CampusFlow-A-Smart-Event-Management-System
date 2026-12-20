@@ -4,13 +4,14 @@ import { Globe, Mail, MessageCircle } from 'lucide-react'
 import { Logo } from './Brand.jsx'
 
 const env = import.meta.env
+const CONTACT_EMAIL = env.VITE_CONTACT_EMAIL || 'Pradeshta.demo@gmail.com'
 
 export default function Footer() {
-  const contact = [env.VITE_CONTACT_EMAIL, env.VITE_CONTACT_PHONE, env.VITE_CONTACT_ADDRESS].filter(Boolean)
+  const contact = [env.VITE_CONTACT_PHONE, env.VITE_CONTACT_ADDRESS].filter(Boolean)
   const socials = [
     ['Website', env.VITE_SOCIAL_WEBSITE, Globe],
     ['Community', env.VITE_SOCIAL_COMMUNITY, MessageCircle],
-    ['Email', env.VITE_CONTACT_EMAIL && `mailto:${env.VITE_CONTACT_EMAIL}`, Mail],
+    ['Email', `mailto:${CONTACT_EMAIL}`, Mail],
   ]
   return (
     <Box component="footer" sx={{ borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper', mt: 8, py: 5 }}>
@@ -30,8 +31,8 @@ export default function Footer() {
           </Box>
           <Box>
             <Typography sx={{ fontWeight: 700, mb: 1 }}>Contact</Typography>
-            {contact.length ? contact.map((c) => <Typography key={c} color="text.secondary">{c}</Typography>)
-              : <Typography color="text.secondary">Contact your college event office.</Typography>}
+            <MuiLink href={`mailto:${CONTACT_EMAIL}`} color="text.secondary" underline="hover">{CONTACT_EMAIL}</MuiLink>
+            {contact.map((c) => <Typography key={c} color="text.secondary">{c}</Typography>)}
             <Box sx={{ mt: 1 }}>
               {socials.map(([label, href, Icon]) => (
                 <IconButton key={label} aria-label={label} disabled={!href} {...(href ? { component: 'a', href, target: '_blank', rel: 'noreferrer' } : {})}>

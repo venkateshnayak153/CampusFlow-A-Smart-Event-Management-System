@@ -65,7 +65,7 @@ function ChangePassword() {
   }
   const field = { type: 'password', form: values, errors, onChange: set }
   return (
-    <Box component="form" noValidate onSubmit={submit} sx={{ display: 'grid', gap: 2, maxWidth: 420 }}>
+    <Box component="form" noValidate onSubmit={submit} sx={{ display: 'grid', gap: 2, maxWidth: 420, mx: 'auto' }}>
       <FormInput name="currentPassword" label="Current password" {...field} />
       <FormInput name="newPassword" label="New password" {...field} />
       <FormInput name="confirm" label="Confirm new password" {...field} />
@@ -79,7 +79,7 @@ export default function ProfilePage({ area }) {
   const toast = useToast()
   const [editing, setEditing] = useState(false)
   return (
-    <Box sx={{ display: 'grid', gap: 2.5, maxWidth: 820 }}>
+    <Box sx={{ display: 'grid', gap: 2.5, maxWidth: 820, mx: 'auto' }}>
       <PageHeader title="Profile" actions={<Button variant="contained" onClick={() => setEditing(true)}>Edit Profile</Button>} />
       <Section>
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', mb: 3 }}>

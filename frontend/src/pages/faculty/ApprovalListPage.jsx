@@ -46,7 +46,7 @@ function Table({ rows, columns }) {
   const { page, pages, setPage, slice } = usePaged(shown)
   return (
     <>
-      <Box sx={{ maxWidth: 360, mb: 2 }}><SearchBar value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder="Search proposals" /></Box>
+      <Box sx={{ maxWidth: 360, mx: 'auto', mb: 2 }}><SearchBar value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder="Search proposals" /></Box>
       <DataTable rows={slice} columns={columns} emptyTitle="No proposals" />
       <Pager page={page} pages={pages} onChange={setPage} />
     </>

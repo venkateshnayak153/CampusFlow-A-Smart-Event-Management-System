@@ -5,12 +5,12 @@ import { titleCase } from '../../utils/format.js'
 
 export function PageHeader({ title, subtitle, actions }) {
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'center', textAlign: 'center', mb: 3 }}>
       <Box>
         <Typography variant="h4" component="h1">{title}</Typography>
         {subtitle && <Typography color="text.secondary">{subtitle}</Typography>}
       </Box>
-      {actions && <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>{actions}</Box>}
+      {actions && <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'center' }}>{actions}</Box>}
     </Box>
   )
 }

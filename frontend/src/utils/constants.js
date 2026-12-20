@@ -37,3 +37,11 @@ export const homeFor = (user) => {
   if (user?.role === 'faculty') return '/faculty'
   return '/student'
 }
+
+/** The three sign-in tabs. `accepts` lists the server roles allowed through each one. */
+export const AUTH_ROLES = {
+  student: { label: 'Student', accepts: ['student', 'volunteer'], blurb: 'Browse events, register and keep your QR tickets in one place.' },
+  faculty: { label: 'Faculty', accepts: ['faculty'], blurb: 'Review club proposals and manage the clubs you coordinate.' },
+  admin: { label: 'Admin', accepts: ['admin'], blurb: 'Manage users, venues, clubs and event approvals.' },
+}
+export const tabForRole = (role) => Object.keys(AUTH_ROLES).find((k) => AUTH_ROLES[k].accepts.includes(role))

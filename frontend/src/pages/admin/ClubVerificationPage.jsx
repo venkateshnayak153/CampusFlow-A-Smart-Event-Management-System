@@ -23,7 +23,7 @@ function Clubs({ clubs, onAct, onView }) {
   const { page, pages, setPage, slice } = usePaged(shown, 8)
   return (
     <>
-      <Box sx={{ maxWidth: 360, mb: 2 }}><SearchBar value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder="Search clubs" /></Box>
+      <Box sx={{ maxWidth: 360, mx: 'auto', mb: 2 }}><SearchBar value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder="Search clubs" /></Box>
       {!slice.length && <EmptyState title="No clubs in this list" />}
       <Box className="cf-two">
         {slice.map((c) => (

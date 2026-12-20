@@ -130,7 +130,7 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
   const needsAdmin = Number(values.budget) > BUDGET_ADMIN_THRESHOLD || values.externalGuests
 
   return (
-    <Box component="form" noValidate onSubmit={(e) => e.preventDefault()} sx={{ display: 'grid', gap: 2.5, maxWidth: 900 }}>
+    <Box component="form" noValidate onSubmit={(e) => e.preventDefault()} sx={{ display: 'grid', gap: 2.5, maxWidth: 900, mx: 'auto' }}>
       <Section title="1. Basics">
         <Box className="cf-form">
           <FormInput name="clubId" label="Organising club" options={clubs.map((c) => [c._id, c.name])} {...field} disabled={Boolean(savedId.current) || clubs.length === 1} helperText="Only clubs you were assigned to organise are listed." />

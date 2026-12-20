@@ -106,7 +106,7 @@ export default function SchedulingPage() {
           const draft = drafts.find((d) => d.id === params.get('event')) || drafts[0]
           return (
             <>
-              <Box sx={{ maxWidth: 420, mb: 2 }}>
+              <Box sx={{ maxWidth: 420, mx: 'auto', mb: 2 }}>
                 <FormInput name="event" label="Draft event" options={drafts.map((d) => [d.id, d.title])} form={{ event: draft.id }} onChange={(_, v) => setParams({ event: v })} />
               </Box>
               <AsyncView state={venues}>{(v) => <Scheduler key={`${draft.id}-${draft.updatedAt}`} draft={draft} venues={v} onSaved={events.reload} />}</AsyncView>

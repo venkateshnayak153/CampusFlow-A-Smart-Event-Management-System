@@ -25,6 +25,15 @@ if (missing.length > 0) {
 const allowedDomainsRaw = process.env.ALLOWED_EMAIL_DOMAINS || 'students.git.edu,git.edu';
 const corsOriginsRaw = process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3000';
 
+const isProduction = (process.env.NODE_ENV || 'development') === 'production';
+// Secret keys that let a person self-register as faculty or admin. In development they fall back
+// to the sample keys below so the flow can be tried at once; in production they MUST be set, and
+// when one is empty that role cannot be self-registered at all.
+const registrationKey = (name, devDefault) => {
+  const value = (process.env[name] || '').trim();
+  return value || (isProduction ? '' : devDefault);
+};
+
 export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
   PORT: parseInt(process.env.PORT, 10) || 5000,
@@ -44,5 +53,7 @@ export const env = {
   APP_BASE_URL: process.env.APP_BASE_URL || 'http://localhost:5173',
   ALLOWED_EMAIL_DOMAINS: allowedDomainsRaw.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
   CORS_ORIGINS: corsOriginsRaw.split(',').map((o) => o.trim()).filter(Boolean),
-  ENABLE_CRON: process.env.ENABLE_CRON !== 'false'
+  ENABLE_CRON: process.env.ENABLE_CRON !== 'false',
+  FACULTY_REGISTRATION_KEY: registrationKey('FACULTY_REGISTRATION_KEY', 'FACULTY-KEY-2026'),
+  ADMIN_REGISTRATION_KEY: registrationKey('ADMIN_REGISTRATION_KEY', 'ADMIN-KEY-2026')
 };

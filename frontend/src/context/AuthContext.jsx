@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { authApi, clubApi } from '../services/index.js'
 import { setSessionExpiredHandler } from '../services/client.js'
 import { tokenStore } from '../utils/storage.js'
+import { tabForRole } from '../utils/constants.js'
 import { useToast } from './ToastContext.jsx'
 
 const AuthContext = createContext(null)
@@ -44,11 +45,17 @@ export function AuthProvider({ children }) {
     restore()
   }, [restore, logout, toast])
 
-  const login = async ({ email, password, remember }) => {
+  const login = async ({ email, password, remember, roles }) => {
     const result = await authApi.login({ email, password })
     tokenStore.set(result.token, remember)
     // /auth/me includes the USN, which the login response omits.
     const user = normaliseUser(await authApi.me().catch(() => result.user))
+    // The tab the person chose must match the account, so a student cannot land in the faculty area by mistake.
+    if (roles && !roles.includes(user.role)) {
+      tokenStore.clear()
+      const tab = tabForRole(user.role)
+      throw Object.assign(new Error(`This is a ${tab || user.role} account. Use the ${tab || user.role} tab to sign in.`), { code: 'WRONG_ROLE', tab })
+    }
     apply(user, await loadClubs(user))
     return user
   }
