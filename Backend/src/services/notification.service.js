@@ -1,3 +1,4 @@
+import { clockService } from './clock.service.js';
 import { Notification } from '../models/Notification.js';
 import { AppError } from '../errors/AppError.js';
 import { ERROR_CODES } from '../errors/errorCodes.js';
@@ -21,7 +22,7 @@ export const notificationService = {
   },
 
   async markRead(id, userId) {
-    const res = await Notification.updateOne({ _id: id, userId, readAt: null }, { $set: { readAt: new Date() } });
+    const res = await Notification.updateOne({ _id: id, userId, readAt: null }, { $set: { readAt: clockService.now() } });
     if (!res.matchedCount && !(await Notification.exists({ _id: id, userId }))) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Notification not found');
     }
@@ -29,7 +30,7 @@ export const notificationService = {
   },
 
   async markAllRead(userId) {
-    await Notification.updateMany({ userId, readAt: null }, { $set: { readAt: new Date() } });
+    await Notification.updateMany({ userId, readAt: null }, { $set: { readAt: clockService.now() } });
     return {};
   }
 };

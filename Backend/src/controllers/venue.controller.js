@@ -1,5 +1,9 @@
 import { venueService } from '../services/venue.service.js';
 import { sendSuccess } from '../utils/response.js';
+import { clockService } from '../services/clock.service.js';
+
+// The college runs on IST, so "today" means the IST calendar day (en-CA formats as YYYY-MM-DD)
+const istDateString = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
 
 export async function listActiveVenues(req, res, next) {
   try {
@@ -12,7 +16,7 @@ export async function listActiveVenues(req, res, next) {
 
 export async function getVenueAvailability(req, res, next) {
   try {
-    const dateStr = req.query.date || new Date().toISOString().split('T')[0];
+    const dateStr = req.query.date || istDateString(clockService.now());
     const availability = await venueService.getAvailability(req.params.id, dateStr);
     return sendSuccess(res, availability);
   } catch (err) {

@@ -1,37 +1,29 @@
 import cron from 'node-cron';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
-import { Event } from '../models/Event.js';
-import { EVENT_STATUS } from '../config/constants.js';
-import { clockService } from '../services/clock.service.js';
-import { approvalEscalationService } from '../services/approvalEscalation.service.js';
 import { ticketReleaseService } from '../services/ticketRelease.service.js';
+import { approvalEscalationService } from '../services/approvalEscalation.service.js';
+import { eventCompletionService } from '../services/eventCompletion.service.js';
+
+/** Time a job and log its result. Wall-clock time is fine here: it measures duration, not business time. */
+async function timed(name, fn) {
+  const startedAt = performance.now();
+  const result = await fn();
+  logger.info({ ...result, ms: Math.round(performance.now() - startedAt) }, `[CRON] ${name} finished`);
+  return result;
+}
 
 export const scheduledJobs = {
-  async runApprovalEscalation() {
-    const startedAt = Date.now();
-    const result = await approvalEscalationService.runEscalation();
-    logger.info({ ...result, ms: Date.now() - startedAt }, '[CRON] approvalEscalation finished');
-    return result;
-  },
+  runApprovalEscalation: () => timed('approvalEscalation', () => approvalEscalationService.runEscalation()),
+  runTicketReleaseNotifier: () => timed('ticketReleaseNotifier', () => ticketReleaseService.releaseDueTickets()),
+  runEventCompletion: () => timed('eventCompletion', () => eventCompletionService.completeFinishedEvents())
+};
 
-  async runTicketReleaseNotifier() {
-    const startedAt = Date.now();
-    const result = await ticketReleaseService.releaseDueTickets();
-    logger.info({ ...result, ms: Date.now() - startedAt }, '[CRON] ticketReleaseNotifier finished');
-    return result;
-  },
-
-  async runEventCompletion() {
-    // Selects by state, so a missed run is covered by the next one
-    const now = clockService.now();
-    const result = await Event.updateMany(
-      { status: EVENT_STATUS.PUBLISHED, end: { $lt: now } },
-      { $set: { status: EVENT_STATUS.COMPLETED, completedAt: now } }
-    );
-    logger.info({ completed: result.modifiedCount }, '[CRON] eventCompletion finished');
-    return { completed: result.modifiedCount };
-  }
+/** Names accepted by the dev run-job route (brain.md 9.3). */
+export const JOB_NAMES = {
+  approvalEscalation: 'runApprovalEscalation',
+  ticketReleaseNotifier: 'runTicketReleaseNotifier',
+  eventCompletion: 'runEventCompletion'
 };
 
 export function initScheduler() {
@@ -40,26 +32,16 @@ export function initScheduler() {
     return;
   }
 
-  // 1. Approval escalation - hourly
-  cron.schedule('0 * * * *', () => {
-    scheduledJobs.runApprovalEscalation().catch((err) => {
-      logger.error({ err }, '[CRON] approvalEscalation failed');
+  const schedule = (expression, jobKey) =>
+    cron.schedule(expression, () => {
+      scheduledJobs[jobKey]().catch((err) => {
+        logger.error({ err }, `[CRON] ${jobKey} failed`);
+      });
     });
-  });
 
-  // 2. Ticket release notifier - every 15 minutes
-  cron.schedule('*/15 * * * *', () => {
-    scheduledJobs.runTicketReleaseNotifier().catch((err) => {
-      logger.error({ err }, '[CRON] ticketReleaseNotifier failed');
-    });
-  });
-
-  // 3. Event completion - every 15 minutes
-  cron.schedule('*/15 * * * *', () => {
-    scheduledJobs.runEventCompletion().catch((err) => {
-      logger.error({ err }, '[CRON] eventCompletion failed');
-    });
-  });
+  schedule('0 * * * *', 'runApprovalEscalation'); // hourly
+  schedule('*/15 * * * *', 'runTicketReleaseNotifier'); // every 15 minutes
+  schedule('*/15 * * * *', 'runEventCompletion'); // every 15 minutes
 
   logger.info('Node-cron jobs successfully scheduled');
 }
