@@ -7,6 +7,8 @@ import { AUDIT_ACTIONS } from '../config/constants.js';
 class NotifierService {
   constructor() {
     this.transporter = null;
+    // Dev tools set this while simulating, so fake accounts never trigger real emails
+    this.muted = false;
   }
 
   getTransporter() {
@@ -28,6 +30,8 @@ class NotifierService {
   }
 
   async sendEmail({ to, subject, html, text, templateName, entityType, entityId }) {
+    if (this.muted) return { success: true, muted: true };
+
     const transporter = this.getTransporter();
     if (!transporter) {
       // In development only, show the body so approval links can be tested without SMTP

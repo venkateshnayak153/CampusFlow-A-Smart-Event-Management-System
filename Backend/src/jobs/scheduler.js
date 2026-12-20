@@ -3,11 +3,16 @@ import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { Event } from '../models/Event.js';
 import { EVENT_STATUS } from '../config/constants.js';
+import { clockService } from '../services/clock.service.js';
+import { approvalEscalationService } from '../services/approvalEscalation.service.js';
 import { ticketReleaseService } from '../services/ticketRelease.service.js';
 
 export const scheduledJobs = {
   async runApprovalEscalation() {
-    logger.info('[CRON] Running approvalEscalation job');
+    const startedAt = Date.now();
+    const result = await approvalEscalationService.runEscalation();
+    logger.info({ ...result, ms: Date.now() - startedAt }, '[CRON] approvalEscalation finished');
+    return result;
   },
 
   async runTicketReleaseNotifier() {
@@ -19,12 +24,13 @@ export const scheduledJobs = {
 
   async runEventCompletion() {
     // Selects by state, so a missed run is covered by the next one
-    const now = new Date();
+    const now = clockService.now();
     const result = await Event.updateMany(
       { status: EVENT_STATUS.PUBLISHED, end: { $lt: now } },
       { $set: { status: EVENT_STATUS.COMPLETED, completedAt: now } }
     );
     logger.info({ completed: result.modifiedCount }, '[CRON] eventCompletion finished');
+    return { completed: result.modifiedCount };
   }
 };
 
