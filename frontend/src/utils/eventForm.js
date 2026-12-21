@@ -67,6 +67,13 @@ export function validateEventForm(f, venue, forSubmit) {
   })
 }
 
+/** A conflict check needs only the schedule and capacity, not the whole form. */
+export function validateScheduleCheck(f, venue) {
+  const all = validateEventForm(f, venue, false)
+  const needed = ['clubId', 'date', 'startTime', 'endTime', 'venueId', 'seatLimit', 'expectedTurnout']
+  return Object.fromEntries(Object.entries(all).filter(([key]) => needed.includes(key)))
+}
+
 /** Names the fields the server accepted the request for but did not store. */
 export function droppedFields(sent, saved) {
   const labels = { eligibility: 'eligibility criteria', rules: 'event rules', requiredResources: 'required resources', registrationClosesAt: 'registration deadline' }

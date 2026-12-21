@@ -10,7 +10,7 @@ import ClashPanel from '../../components/events/ClashPanel.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { useForm } from '../../hooks/useForm.js'
 import { eventApi } from '../../services/index.js'
-import { droppedFields, payloadFromForm, scheduleErrors, validateEventForm } from '../../utils/eventForm.js'
+import { droppedFields, payloadFromForm, scheduleErrors, validateEventForm, validateScheduleCheck } from '../../utils/eventForm.js'
 import { serverFieldErrors } from '../../utils/validators.js'
 import { BUDGET_ADMIN_THRESHOLD, EVENT_TYPES } from '../../utils/constants.js'
 import { dateKey, timeKey, titleCase } from '../../utils/format.js'
@@ -23,12 +23,15 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
   const { values, setValues, errors, setErrors, set } = useForm(initial)
   // Remembered after the first save so a retry updates the draft instead of creating a duplicate.
   const savedId = useRef(existingId || null)
+  // The same fact as state, because a ref must not be read while rendering.
+  const [isSaved, setIsSaved] = useState(Boolean(existingId))
   const [poster, setPoster] = useState({ file: null, preview: '' })
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState('')
   const [notices, setNotices] = useState([])
   const [failure, setFailure] = useState('')
   const [clash, setClash] = useState(null)
+  const [checkError, setCheckError] = useState('')
   const [picked, setPicked] = useState('')
 
   useEffect(() => () => { if (poster.preview) URL.revokeObjectURL(poster.preview) }, [poster.preview])
@@ -39,6 +42,7 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
     onChange: (n, v) => {
       set(n, v)
       setClash(null)
+      setCheckError('')
       if (['date', 'startTime', 'endTime'].includes(n)) {
         // Check the schedule as it is typed, not only on save
         const next = { ...values, [n]: v }
@@ -70,6 +74,7 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
     const body = payloadFromForm(values)
     const saved = savedId.current ? await eventApi.update(savedId.current, body) : await eventApi.create(body)
     savedId.current = saved._id || saved.id
+    setIsSaved(true)
     const warnings = []
     const dropped = droppedFields(body, saved)
     if (dropped.length) warnings.push(`The server did not store these fields: ${dropped.join(', ')}.`)
@@ -86,8 +91,13 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
   }
 
   const run = async (kind) => {
-    if (kind !== 'check' && !check(kind === 'submit')) return
-    if (kind === 'check' && !check(false)) return
+    setCheckError('')
+    if (kind === 'check') {
+      const found = validateScheduleCheck(values, venue)
+      setErrors(found)
+      setFailure('')
+      if (Object.keys(found).length) { setCheckError(Object.values(found).join(' ')); return }
+    } else if (!check(kind === 'submit')) return
     setBusy(kind)
     setClash(null)
     try {
@@ -104,6 +114,7 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
         }
       }
     } catch (e) {
+      if (kind === 'check') setCheckError(e.message)
       if (e.code === 'CLASH_DETECTED') setClash({ clear: false, ...e.details })
       else {
         setErrors(serverFieldErrors(e))
@@ -133,7 +144,7 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
     <Box component="form" noValidate onSubmit={(e) => e.preventDefault()} sx={{ display: 'grid', gap: 2.5, maxWidth: 900, mx: 'auto' }}>
       <Section title="1. Basics">
         <Box className="cf-form">
-          <FormInput name="clubId" label="Organising club" options={clubs.map((c) => [c._id, c.name])} {...field} disabled={Boolean(savedId.current) || clubs.length === 1} helperText="Only clubs you were assigned to organise are listed." />
+          <FormInput name="clubId" label="Organising club" options={clubs.map((c) => [c._id, c.name])} {...field} disabled={isSaved || clubs.length === 1} helperText="Only clubs you were assigned to organise are listed." />
           <FormInput name="type" label="Event category" options={EVENT_TYPES.map((t) => [t, titleCase(t)])} {...field} />
           <Box className="cf-full"><FormInput name="title" label="Event title" {...field} /></Box>
           <Box className="cf-full"><FormInput name="description" label="Event description" multiline minRows={4} {...field} /></Box>
@@ -161,6 +172,8 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
         <Button sx={{ mt: 2 }} variant="outlined" disabled={Boolean(busy)} onClick={() => run('check')}>
           {busy === 'check' ? 'Checking…' : 'Check for conflicts'}
         </Button>
+        {checkError && <Alert severity="error" sx={{ mt: 2 }}>{checkError}</Alert>}
+        {!values.audience.length && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Select an audience in section 3 to include audience clashes.</Typography>}
       </Section>
 
       {clash && <ClashPanel result={clash} onPick={pick} selected={picked} />}
