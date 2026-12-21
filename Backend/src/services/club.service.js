@@ -103,6 +103,20 @@ export const clubService = {
       title: 'You were assigned to a club',
       message: `${creator.name} made you an organiser of ${club.name}. It is waiting for administrator verification.`
     });
+    await notificationService.notifyAdmins({
+      type: 'club_status',
+      title: 'Club awaiting verification',
+      message: `${creator.name} submitted ${club.name} for verification.`
+    });
+    await notificationService.notifyFaculty(
+      club.facultyCoordinators,
+      {
+        type: 'club_status',
+        title: 'You were assigned as a club coordinator',
+        message: `${creator.name} made you a faculty coordinator of ${club.name}. It is waiting for administrator verification.`
+      },
+      { excludeUserId: creator._id }
+    );
 
     return club;
   },
@@ -221,6 +235,12 @@ export const clubService = {
       before,
       after: club.toObject(),
       meta
+    });
+
+    await notificationService.notifyAdmins({
+      type: 'club_status',
+      title: 'Club awaiting verification',
+      message: `${club.name} was resubmitted for verification.`
     });
 
     return club;
@@ -365,11 +385,13 @@ export const clubService = {
     });
 
     // Notify organisers
-    await notificationService.notify(club.organisers.map((o) => o._id), {
+    const statusNotice = {
       type: 'club_status',
       title: 'Club status updated',
       message: `${club.name} is now ${club.status}.`
-    });
+    };
+    await notificationService.notify(club.organisers.map((o) => o._id), statusNotice);
+    await notificationService.notifyFaculty(club.facultyCoordinators, statusNotice);
     for (const org of club.organisers) {
       await notifierService.sendEmail({
         to: org.email,
@@ -434,11 +456,13 @@ export const clubService = {
     });
 
     // Notify organisers with reason
-    await notificationService.notify(club.organisers.map((o) => o._id), {
+    const statusNotice = {
       type: 'club_status',
       title: 'Club status updated',
       message: `${club.name} is now ${club.status}.`
-    });
+    };
+    await notificationService.notify(club.organisers.map((o) => o._id), statusNotice);
+    await notificationService.notifyFaculty(club.facultyCoordinators, statusNotice);
     for (const org of club.organisers) {
       await notifierService.sendEmail({
         to: org.email,
@@ -483,11 +507,13 @@ export const clubService = {
     });
 
     // Notify organisers
-    await notificationService.notify(club.organisers.map((o) => o._id), {
+    const statusNotice = {
       type: 'club_status',
       title: 'Club status updated',
       message: `${club.name} is now ${club.status}.`
-    });
+    };
+    await notificationService.notify(club.organisers.map((o) => o._id), statusNotice);
+    await notificationService.notifyFaculty(club.facultyCoordinators, statusNotice);
     for (const org of club.organisers) {
       await notifierService.sendEmail({
         to: org.email,
@@ -533,11 +559,13 @@ export const clubService = {
     });
 
     // Notify organisers
-    await notificationService.notify(club.organisers.map((o) => o._id), {
+    const statusNotice = {
       type: 'club_status',
       title: 'Club status updated',
       message: `${club.name} is now ${club.status}.`
-    });
+    };
+    await notificationService.notify(club.organisers.map((o) => o._id), statusNotice);
+    await notificationService.notifyFaculty(club.facultyCoordinators, statusNotice);
     for (const org of club.organisers) {
       await notifierService.sendEmail({
         to: org.email,

@@ -27,6 +27,11 @@ const TRANSITIONS = {
   reinstate: [['suspended'], 'active', 'CLUB_REINSTATED'],
 }
 
+const adminIds = (db) => db.users.filter((u) => u.role === 'admin').map((u) => u._id)
+const facultyIds = (db, club, exceptId) => db.users
+  .filter((u) => u.role === 'faculty' && u._id !== exceptId && club.facultyCoordinators.some((f) => f.email === u.email))
+  .map((u) => u._id)
+
 export const adminRoutes = [
   ['GET /clubs/mine', (ctx) => {
     const user = requireUser(ctx)
@@ -51,6 +56,8 @@ export const adminRoutes = [
     }
     db.clubs.push(club)
     notify(db, club.organisers, 'club_status', 'You were assigned to a club', `${user.name} made you an organiser of ${club.name}. It is waiting for administrator verification.`)
+    notify(db, adminIds(db), 'club_status', 'Club awaiting verification', `${user.name} submitted ${club.name} for verification.`)
+    notify(db, facultyIds(db, club, user._id), 'club_status', 'You were assigned as a club coordinator', `${user.name} made you a faculty coordinator of ${club.name}. It is waiting for administrator verification.`)
     audit(db, ctx, 'CLUB_SUBMITTED', 'club', club._id, { name: club.name })
     return viewClub(db, club)
   }],
@@ -71,6 +78,7 @@ export const adminRoutes = [
     const club = manageClub(ctx)
     if (club.status !== 'rejected') fail(409, 'INVALID_STATE', 'Only rejected clubs can be resubmitted.')
     Object.assign(club, { status: 'submitted', resubmitCount: (club.resubmitCount || 0) + 1 })
+    notify(ctx.db, adminIds(ctx.db), 'club_status', 'Club awaiting verification', `${club.name} was resubmitted for verification.`)
     return viewClub(ctx.db, club)
   }],
   ['POST /clubs/:id/organisers', (ctx) => {
@@ -91,7 +99,7 @@ export const adminRoutes = [
     club.status = to
     if (action === 'reject') club.decision = { reason: ctx.body.reason }
     if (action === 'suspend') club.suspendReason = ctx.body.reason
-    if (action !== 'open') notify(ctx.db, club.organisers, 'event_reminder', 'Club status updated', `${club.name} is now ${to}.`)
+    if (action !== 'open') notify(ctx.db, [...club.organisers, ...facultyIds(ctx.db, club)], 'event_reminder', 'Club status updated', `${club.name} is now ${to}.`)
     audit(ctx.db, ctx, auditAction, 'club', club._id, { name: club.name, status: to }, ctx.body.reason)
     return viewClub(ctx.db, club)
   }]),

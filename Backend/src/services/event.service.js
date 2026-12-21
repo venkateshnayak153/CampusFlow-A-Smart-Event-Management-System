@@ -7,6 +7,7 @@ import { auditService } from './audit.service.js';
 import { clockService } from './clock.service.js';
 import { clashService } from './clash.service.js';
 import { approvalService } from './approval.service.js';
+import { notificationService } from './notification.service.js';
 import { AppError } from '../errors/AppError.js';
 import { ERROR_CODES } from '../errors/errorCodes.js';
 
@@ -120,6 +121,12 @@ async function submitDraft(eventId, user, meta) {
   }
 
   await auditService.log({ ...actor, action: AUDIT_ACTIONS.EVENT_SUBMITTED });
+  await notificationService.notifyFaculty(club.facultyCoordinators, {
+    type: 'event_reminder',
+    title: 'Proposal awaiting review',
+    message: `${club.name} submitted "${submitted.title}" for your approval.`,
+    eventId: submitted._id
+  });
   await approvalService.sendApprovalEmails(emails);
 
   return submitted;
