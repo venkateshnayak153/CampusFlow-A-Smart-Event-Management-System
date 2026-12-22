@@ -44,6 +44,23 @@ export default function ManageEventPage() {
     onConfirm: async (reason) => { await eventApi.cancel(id, reason); toast.success('Event cancelled.'); state.reload() },
   })
 
+  const changePoster = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // so the same file can be picked again
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      toast.warning('Choose a PNG, JPEG or WebP image up to 2 MB.')
+      return
+    }
+    try {
+      await eventApi.uploadPoster(id, file)
+      toast.success('Poster updated.')
+      state.reload()
+    } catch (err) {
+      toast.warning(err.message)
+    }
+  }
+
   return (
     <AsyncView state={state}>
       {(event) => (
@@ -56,6 +73,9 @@ export default function ManageEventPage() {
               <Button color="error" onClick={remove}>Delete draft</Button>
             </>}
             {['faculty_review', 'admin_review', 'published'].includes(event.status) && <Button color="error" variant="outlined" onClick={cancel}>Cancel event</Button>}
+            {['faculty_review', 'admin_review', 'published'].includes(event.status) && <Button component="label" variant="outlined">
+              Change poster<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={changePoster} />
+            </Button>}
             {['published', 'completed'].includes(event.status) && <>
               <Button component={Link} to={`/organiser/registrations?event=${id}`} variant="outlined">Registrations</Button>
               <Button component={Link} to={`/organiser/analytics?event=${id}`} variant="outlined">Analytics</Button>

@@ -14,7 +14,7 @@ export default function EventDetailsCard({ event, badge, children }) {
   return (
     <Box sx={{ display: 'grid', gap: 2.5 }}>
       <Card>
-        <EventPoster event={event} height={260} />
+        <EventPoster key={event.posterUrl} event={event} height={260} />
         <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
           <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>{event.type && <Chip size="small" label={titleCase(event.type)} />}{badge}</Box>
           <Typography variant="h4" component="h1" gutterBottom>{event.title}</Typography>
@@ -24,6 +24,7 @@ export default function EventDetailsCard({ event, badge, children }) {
             ['Time', formatRange(event.start, event.end)],
             ['Venue', [event.venueName, event.venue?.building].filter(Boolean).join(', ')],
             ['Capacity (seats)', event.seatLimit],
+            ['Registration opens', event.registrationOpensAt ? formatDateTime(event.registrationOpensAt) : 'Open once published'],
             ['Registration deadline', formatDateTime(event.registrationClosesAt || event.start)],
           ]} />
         </CardContent>

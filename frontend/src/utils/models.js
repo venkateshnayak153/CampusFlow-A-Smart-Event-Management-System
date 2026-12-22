@@ -1,3 +1,12 @@
+import { API_BASE_URL, DEMO_MODE } from '../services/config.js'
+
+// Posters are served by whichever backend we are talking to, even if the saved link
+// names another host (for example localhost).
+function posterSrc(url) {
+  const at = url ? url.indexOf('/uploads/posters/') : -1
+  return DEMO_MODE || at < 0 ? url || '' : new URL(API_BASE_URL).origin + url.slice(at)
+}
+
 // Normalisers. The server mixes populated objects and bare ids, and `_id` with `id`.
 export const idOf = (x) => (x && typeof x === 'object' ? x._id || x.id || '' : x || '')
 const obj = (x) => (x && typeof x === 'object' ? x : null)
@@ -17,7 +26,7 @@ export function toEvent(raw) {
     venue,
     venueKey: idOf(raw.venueId) || idOf(raw.venue),
     venueName: venue?.name || raw.venueName || '',
-    posterUrl: raw.posterUrl || '',
+    posterUrl: posterSrc(raw.posterUrl),
     seatsTaken,
     registrationCount: raw.registrationCount ?? seatsTaken,
   }

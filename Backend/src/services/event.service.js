@@ -16,7 +16,7 @@ function isOrganiserOf(club, userId) {
 }
 
 /** Rejects a draft whose final values are impossible. */
-async function assertValidDraft({ venueId, start, end, seatLimit }) {
+async function assertValidDraft({ venueId, start, end, seatLimit, registrationOpensAt: opens, registrationClosesAt: closes }) {
   const fail = (message) => {
     throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, message);
   };
@@ -30,6 +30,7 @@ async function assertValidDraft({ venueId, start, end, seatLimit }) {
   if (minutes < TUNABLE.MIN_EVENT_MINUTES || minutes > TUNABLE.MAX_EVENT_MINUTES) {
     fail(`Event duration must be between ${TUNABLE.MIN_EVENT_MINUTES} and ${TUNABLE.MAX_EVENT_MINUTES} minutes.`);
   }
+  if (opens && new Date(opens) >= new Date(closes || start)) fail('Registration must open before it closes.');
   if (seatLimit > venue.capacity) fail(`Seat limit cannot exceed the venue capacity (${venue.capacity}).`);
 }
 
@@ -342,6 +343,9 @@ export const eventService = {
     if (updates.eligibility !== undefined) event.eligibility = updates.eligibility;
     if (updates.rules !== undefined) event.rules = updates.rules;
     if (updates.requiredResources !== undefined) event.requiredResources = updates.requiredResources;
+    if (updates.registrationOpensAt !== undefined) {
+      event.registrationOpensAt = updates.registrationOpensAt ? new Date(updates.registrationOpensAt) : undefined;
+    }
     if (updates.registrationClosesAt !== undefined) {
       event.registrationClosesAt = updates.registrationClosesAt ? new Date(updates.registrationClosesAt) : undefined;
     }

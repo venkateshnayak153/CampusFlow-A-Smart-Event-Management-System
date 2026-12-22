@@ -4,7 +4,7 @@ import { checkClash } from '../scheduling.js'
 import { dateKey } from '../../utils/format.js'
 
 const PUBLIC = ['published', 'completed', 'cancelled']
-const FIELDS = ['title', 'description', 'type', 'venueId', 'start', 'end', 'audience', 'expectedTurnout', 'seatLimit', 'budget', 'externalGuests', 'guestDetails', 'registrationClosesAt', 'eligibility', 'rules', 'requiredResources']
+const FIELDS = ['title', 'description', 'type', 'venueId', 'start', 'end', 'audience', 'expectedTurnout', 'seatLimit', 'budget', 'externalGuests', 'guestDetails', 'registrationOpensAt', 'registrationClosesAt', 'eligibility', 'rules', 'requiredResources']
 const pick = (body) => Object.fromEntries(FIELDS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]))
 const keys = (audience = []) => audience.map((a) => `${a.department}-${a.year}`)
 const now = () => new Date().toISOString()

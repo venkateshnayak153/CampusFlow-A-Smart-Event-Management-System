@@ -14,7 +14,7 @@ export default function EventCard({ event, to, badge, actions, showCount }) {
   return (
     <Card className="cf-card-hover" sx={{ display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ position: 'relative', borderBottom: '3px dashed', borderColor: 'text.primary' }}>
-        <EventPoster event={event} height={180} />
+        <EventPoster key={event.posterUrl} event={event} height={180} />
         {event.start && (
           <Box aria-hidden sx={{ position: 'absolute', top: 12, left: 12, px: 1.5, py: 0.5, textAlign: 'center', bgcolor: '#c6ff3d', color: '#17122b', border: '2px solid #17122b', borderRadius: 3, transform: 'rotate(-6deg)', fontWeight: 800, lineHeight: 1.1 }}>
             <Box sx={{ fontSize: 26 }}>{new Date(event.start).getDate()}</Box>
@@ -31,6 +31,9 @@ export default function EventCard({ event, to, badge, actions, showCount }) {
         {event.clubName && <Row icon={Users}>{event.clubName}</Row>}
         <Row icon={CalendarDays}>{formatDate(event.start)} · {formatTime(event.start)}</Row>
         <Row icon={MapPin}>{event.venueName || 'Venue to be announced'}</Row>
+        {event.registrationOpensAt && new Date(event.registrationOpensAt) > new Date() && (
+          <Typography variant="body2" sx={{ mt: 1 }}>Registration opens {formatDate(event.registrationOpensAt)} · {formatTime(event.registrationOpensAt)}</Typography>
+        )}
         {showCount && (
           <Typography variant="body2" sx={{ mt: 1 }}>
             Registrations: <strong>{event.registrationCount ?? '—'}</strong>{event.seatLimit ? ` / ${event.seatLimit}` : ''}

@@ -4,7 +4,7 @@ import { MAX_EVENT_MINUTES, MIN_EVENT_MINUTES } from './constants.js'
 
 export const emptyEventForm = (clubId = '') => ({
   clubId, title: '', description: '', type: '', date: '', startTime: '', endTime: '', venueId: '',
-  seatLimit: '', expectedTurnout: '', closesDate: '', closesTime: '', audience: [],
+  seatLimit: '', expectedTurnout: '', opensDate: '', opensTime: '', closesDate: '', closesTime: '', audience: [],
   eligibility: '', rules: '', requiredResources: '', budget: '', externalGuests: false, guestDetails: '',
 })
 
@@ -14,6 +14,7 @@ export function formFromEvent(e) {
     title: e.title || '', description: e.description || '', type: e.type || '',
     date: dateKey(e.start), startTime: timeKey(e.start), endTime: timeKey(e.end), venueId: e.venueKey,
     seatLimit: e.seatLimit ?? '', expectedTurnout: e.expectedTurnout || '',
+    opensDate: dateKey(e.registrationOpensAt), opensTime: timeKey(e.registrationOpensAt),
     closesDate: dateKey(e.registrationClosesAt), closesTime: timeKey(e.registrationClosesAt),
     audience: (e.audience || []).map((a) => `${a.department}-${a.year}`),
     eligibility: e.eligibility || '', rules: e.rules || '', requiredResources: e.requiredResources || '',
@@ -27,6 +28,7 @@ export const audienceFromKeys = (keys) => keys.map((k) => {
 })
 
 export function payloadFromForm(f) {
+  const opens = toIso(f.opensDate, f.opensTime)
   const closes = toIso(f.closesDate, f.closesTime)
   return {
     clubId: f.clubId, title: f.title.trim(), description: f.description.trim(), type: f.type, venueId: f.venueId,
@@ -34,6 +36,7 @@ export function payloadFromForm(f) {
     audience: audienceFromKeys(f.audience),
     expectedTurnout: Number(f.expectedTurnout), seatLimit: Number(f.seatLimit),
     budget: Number(f.budget || 0), externalGuests: f.externalGuests, guestDetails: f.guestDetails.trim(),
+    ...(opens ? { registrationOpensAt: opens } : {}),
     ...(closes ? { registrationClosesAt: closes } : {}),
     eligibility: f.eligibility.trim(), rules: f.rules.trim(), requiredResources: f.requiredResources.trim(),
   }
@@ -44,6 +47,7 @@ export function validateEventForm(f, venue, forSubmit) {
   const start = toIso(f.date, f.startTime)
   const end = toIso(f.date, f.endTime)
   const minutes = start && end ? (new Date(end) - new Date(start)) / 60000 : 0
+  const opens = toIso(f.opensDate, f.opensTime)
   const closes = toIso(f.closesDate, f.closesTime)
   const whole = (v) => Number.isInteger(Number(v)) && Number(v) >= 1
   const tooBig = (v) => venue && Number(v) > venue.capacity && `Exceeds the venue capacity of ${venue.capacity}.`
@@ -59,6 +63,8 @@ export function validateEventForm(f, venue, forSubmit) {
     venueId: !f.venueId && 'Choose a venue.',
     seatLimit: (!whole(f.seatLimit) && 'Enter a whole number of seats.') || tooBig(f.seatLimit),
     expectedTurnout: (!whole(f.expectedTurnout) && 'Enter the expected turnout.') || tooBig(f.expectedTurnout),
+    opensDate: (Boolean(f.opensDate) !== Boolean(f.opensTime) && 'Enter both a date and a time, or neither.')
+      || (opens && (closes || start) && new Date(opens) >= new Date(closes || start) && 'Registration must open before it closes.'),
     closesDate: (Boolean(f.closesDate) !== Boolean(f.closesTime) && 'Enter both a date and a time, or neither.')
       || (closes && start && new Date(closes) > new Date(start) && 'Registration must close by the event start.'),
     audience: !f.audience.length && 'Select at least one department and year.',
@@ -76,9 +82,9 @@ export function validateScheduleCheck(f, venue) {
 
 /** Names the fields the server accepted the request for but did not store. */
 export function droppedFields(sent, saved) {
-  const labels = { eligibility: 'eligibility criteria', rules: 'event rules', requiredResources: 'required resources', registrationClosesAt: 'registration deadline' }
+  const labels = { eligibility: 'eligibility criteria', rules: 'event rules', requiredResources: 'required resources', registrationOpensAt: 'registration start', registrationClosesAt: 'registration deadline' }
   return Object.entries(labels).filter(([key]) => {
-    if (key === 'registrationClosesAt') {
+    if (key === 'registrationOpensAt' || key === 'registrationClosesAt') {
       // An update omits the field entirely when cleared, so only compare values that were sent.
       return sent[key] && new Date(saved?.[key] || 0).getTime() !== new Date(sent[key]).getTime()
     }

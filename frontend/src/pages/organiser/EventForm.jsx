@@ -166,6 +166,8 @@ export default function EventForm({ venues, clubs, existingId, initial, posterUr
           <FormInput name="endTime" label="End time" type="time" {...field} slotProps={{ htmlInput: { min: values.startTime || undefined } }} />
           <FormInput name="seatLimit" label="Maximum capacity (seats)" type="number" {...field} />
           <FormInput name="expectedTurnout" label="Expected turnout" type="number" {...field} />
+          <FormInput name="opensDate" label="Registration start date" type="date" helperText="Leave empty to open once approved" {...field} />
+          <FormInput name="opensTime" label="Registration start time" type="time" {...field} />
           <FormInput name="closesDate" label="Registration deadline date" type="date" helperText="Defaults to the event start" {...field} />
           <FormInput name="closesTime" label="Registration deadline time" type="time" {...field} />
         </Box>
