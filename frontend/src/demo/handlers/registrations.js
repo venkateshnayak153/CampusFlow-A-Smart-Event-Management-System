@@ -77,6 +77,7 @@ export const registrationRoutes = [
         notify(db, [next.studentId], 'waitlist_promoted', 'You are off the waitlist', `A seat opened up for ${event.title}.`, event._id)
       } else event.seatsLeft += 1
     }
+    notify(db, [user._id], 'registration_cancelled', 'Registration cancelled', `Your registration for ${event.title} was cancelled.`, event._id)
     audit(db, ctx, 'REGISTRATION_CANCELLED', 'registration', registration._id)
     return {}
   }],

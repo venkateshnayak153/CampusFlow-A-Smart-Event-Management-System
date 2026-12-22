@@ -53,6 +53,7 @@ export const clubApi = {
   update: (id, body) => api.patch(`/clubs/${id}`, body),
   resubmit: (id) => api.post(`/clubs/${id}/resubmit`),
   addOrganiser: (id, email) => api.post(`/clubs/${id}/organisers`, { email }),
+  removeOrganiser: (id, userId) => api.delete(`/clubs/${id}/organisers/${userId}`),
 }
 
 export const venueApi = {

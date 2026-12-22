@@ -50,6 +50,9 @@ function record(action, registrationId, user, meta) {
   });
 }
 
+const formatIst = (date) =>
+  date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+
 function email(to, subject, text, templateName, eventId) {
   return notifierService.sendEmail({ to, subject, text, templateName, entityType: 'event', entityId: eventId });
 }
@@ -166,6 +169,25 @@ async function cancel(registrationId, user, meta) {
 
   await record(AUDIT_ACTIONS.REGISTRATION_CANCELLED, registration._id, user, meta);
 
+  // Confirm to the student. A failed notice never undoes the cancellation.
+  await notificationService.notify([user._id], {
+    type: 'registration_cancelled',
+    title: 'Registration cancelled',
+    message: heldSeat
+      ? `Your registration for ${event.title} was cancelled.`
+      : `You were removed from the waitlist for ${event.title}.`,
+    eventId: event._id
+  });
+  await email(
+    user.email,
+    `Registration cancelled: ${event.title}`,
+    heldSeat
+      ? `Your registration for "${event.title}" has been cancelled and your ticket is no longer valid.\nYou can register again while seats are available.`
+      : `You have been removed from the waitlist for "${event.title}".\nYou can join the waitlist again while registration is open.`,
+    'registration_cancelled',
+    event._id
+  );
+
   if (!heldSeat) return { cancelled: true };
 
   // Pass the seat to the student who has waited longest
@@ -201,7 +223,11 @@ async function cancel(registrationId, user, meta) {
     await email(
       student.email,
       `You are off the waitlist: ${event.title}`,
-      `A seat opened up and you are now registered for "${event.title}".`,
+      [
+        `A seat opened up and you are now registered for "${event.title}".`,
+        `When: ${formatIst(event.start)} IST`,
+        'Your ticket is in My Tickets. If you can no longer attend, please cancel so someone else can take the seat.'
+      ].join('\n'),
       'waitlist_promoted',
       event._id
     );

@@ -6,7 +6,8 @@ import {
   getClubById,
   editClub,
   resubmitClub,
-  addOrganiser
+  addOrganiser,
+  removeOrganiser
 } from '../controllers/club.controller.js';
 import { listClubEvents } from '../controllers/event.controller.js';
 import { authenticate } from '../middlewares/auth.js';
@@ -35,5 +36,6 @@ router.get('/:id/events', authenticate, listClubEvents);
 router.patch('/:id', authenticate, editClub);
 router.post('/:id/resubmit', authenticate, resubmitClub);
 router.post('/:id/organisers', authenticate, validate(validateAddOrganiser), addOrganiser);
+router.delete('/:id/organisers/:userId', authenticate, removeOrganiser);
 
 export default router;

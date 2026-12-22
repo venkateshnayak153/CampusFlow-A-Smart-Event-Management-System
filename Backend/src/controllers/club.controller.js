@@ -84,6 +84,19 @@ export async function addOrganiser(req, res, next) {
   }
 }
 
+export async function removeOrganiser(req, res, next) {
+  try {
+    const club = await clubService.removeOrganiser(req.params.id, req.params.userId, req.user, {
+      requestId: req.id,
+      ip: req.ip,
+      userAgent: req.headers['user-agent']
+    });
+    return sendSuccess(res, club);
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Admin Controller Handlers
 export async function listAdminClubs(req, res, next) {
   try {

@@ -287,6 +287,24 @@ export const eventAdminService = {
       eventId: event._id
     });
 
+    // The club's own people hear about it too, except the person who cancelled
+    const club = await Club.findById(event.clubId);
+    const others = (await User.find({ _id: { $in: club?.organisers || [] } })).filter((u) => String(u._id) !== String(user._id));
+    await notificationService.notify(
+      others.map((u) => u._id),
+      { type: 'event_cancelled', title: 'Event cancelled', message: `${event.title} was cancelled by ${user.name}. ${note}`, eventId: event._id }
+    );
+    const staffEmails = [
+      ...others.map((u) => u.email),
+      ...(club?.facultyCoordinators || []).map((c) => c.email)
+    ].filter((address) => address && address !== String(user.email).toLowerCase());
+    await emailAll([...new Set(staffEmails)], {
+      subject: `Cancelled: ${event.title}`,
+      text: `"${event.title}" was cancelled by ${user.name}.\nReason: ${note}\n${active.length} registration(s) were cancelled and those students have been notified.`,
+      templateName: 'event_cancelled_staff',
+      eventId: event._id
+    });
+
     return { cancelled: true, registrationsCancelled: active.length };
   }
 };

@@ -9,7 +9,7 @@ import { idOf } from '../../utils/models.js'
 const TYPES = {
   event_approved: CheckCircle2, event_rejected: XCircle, event_changes_requested: PencilLine,
   registration_confirmed: TicketCheck, waitlist_promoted: ArrowUpCircle, event_reminder: AlarmClock,
-  ticket_ready: Ticket, event_cancelled: Ban,
+  ticket_ready: Ticket, event_cancelled: Ban, registration_cancelled: XCircle,
 }
 
 const eventPath = (area, id) => ({

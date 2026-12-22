@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Club } from '../models/Club.js';
 import { User } from '../models/User.js';
 import { Approval } from '../models/Approval.js';
@@ -274,6 +275,67 @@ export const clubService = {
     });
 
     return club;
+  },
+
+  /** A club's faculty can take a student off the organiser list. The club always keeps at least one. */
+  async removeOrganiser(clubId, organiserId, user, meta = {}) {
+    if (!mongoose.isValidObjectId(organiserId)) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 400, 'Invalid organiser id.');
+    }
+    const club = await Club.findById(clubId);
+    if (!club) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'Club not found');
+    }
+    assertCanManage(club, user, 'remove organisers');
+
+    if (!club.organisers.some((org) => sameId(org, organiserId))) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 404, 'That student is not an organiser of this club.');
+    }
+    if (club.organisers.length <= 1) {
+      throw new AppError(
+        ERROR_CODES.CONFLICT,
+        409,
+        'A club needs at least one student organiser. Add another organiser before removing this one.'
+      );
+    }
+
+    club.organisers = club.organisers.filter((org) => !sameId(org, organiserId));
+    await club.save();
+
+    await auditService.log({
+      actorType: 'user',
+      actorId: user._id,
+      actorLabel: `User:${user._id}`,
+      action: AUDIT_ACTIONS.CLUB_ORGANISER_REMOVED,
+      entityType: 'club',
+      entityId: club._id,
+      after: { removedUser: organiserId },
+      meta
+    });
+
+    // Tell the student. Neither notice can undo the removal if it fails.
+    const removed = await User.findById(organiserId);
+    if (removed) {
+      await notificationService.notify([removed._id], {
+        type: 'club_status',
+        title: 'Removed as organiser',
+        message: `You are no longer an organiser of ${club.name}.`
+      });
+      try {
+        await notifierService.sendEmail({
+          to: removed.email,
+          subject: `You are no longer an organiser of ${club.name}`,
+          text: `Hello ${removed.name},\n\nYou have been removed as a student organiser of ${club.name}. You can no longer create or manage events for this club.\n\nIf you think this is a mistake, please contact the club's faculty coordinator.`,
+          templateName: 'club_organiser_removed',
+          entityType: 'club',
+          entityId: club._id
+        });
+      } catch {
+        // delivery failures are logged by the notifier
+      }
+    }
+
+    return Club.findById(club._id).populate('organisers', 'name email department');
   },
 
   // Admin Queue and Actions

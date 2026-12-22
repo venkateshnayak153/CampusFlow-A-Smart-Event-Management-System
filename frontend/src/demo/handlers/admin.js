@@ -88,6 +88,14 @@ export const adminRoutes = [
     club.organisers.push(added._id)
     return viewClub(ctx.db, club)
   }],
+  ['DELETE /clubs/:id/organisers/:userId', (ctx) => {
+    const club = manageClub(ctx)
+    if (!club.organisers.includes(ctx.params.userId)) fail(404, 'NOT_FOUND', 'That student is not an organiser of this club.')
+    if (club.organisers.length <= 1) fail(409, 'CONFLICT', 'A club needs at least one student organiser. Add another organiser before removing this one.')
+    club.organisers = club.organisers.filter((id) => id !== ctx.params.userId)
+    notify(ctx.db, [ctx.params.userId], 'club_status', 'Removed as organiser', `You are no longer an organiser of ${club.name}.`)
+    return viewClub(ctx.db, club)
+  }],
   ['GET /admin/clubs', (ctx) => {
     requireUser(ctx, 'admin')
     return paginate(ctx.db.clubs.filter((c) => !ctx.query.status || c.status === ctx.query.status).map((c) => viewClub(ctx.db, c)), ctx.query)

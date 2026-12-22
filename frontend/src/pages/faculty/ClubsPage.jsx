@@ -24,6 +24,11 @@ export default function FacultyClubsPage() {
     title: 'Resubmit club?', message: `${club.name} will go back to the administrator for review.`, confirmLabel: 'Resubmit',
     onConfirm: async () => { await clubApi.resubmit(club._id); await done('Club resubmitted.') },
   })
+  const removeOrganiser = (club, organiser) => setDialog({
+    title: 'Remove organiser?', danger: true, confirmLabel: 'Remove',
+    message: `${organiser.name || organiser.email} will no longer be able to create or manage events for ${club.name}. They will be notified.`,
+    onConfirm: async () => { await clubApi.removeOrganiser(club._id, organiser._id); await done('Organiser removed.') },
+  })
   const addOrganiser = (club) => setDialog({
     title: 'Add student organiser', message: 'Enter the email of a registered student account.', confirmLabel: 'Add',
     input: { label: 'Student email', required: true },
@@ -43,9 +48,15 @@ export default function FacultyClubsPage() {
                 <Typography variant="body2" sx={{ mt: 1 }}>
                   Faculty: {club.facultyCoordinators?.map((c) => `${c.name} (${c.email})`).join(', ')}
                 </Typography>
-                <Typography variant="body2">
-                  Student organisers: {club.organisers?.map((o) => (o.name ? `${o.name} (${o.email})` : o)).join(', ') || 'None'}
-                </Typography>
+                <Typography variant="body2" sx={{ mt: 1 }}>Student organisers:</Typography>
+                {club.organisers?.length ? club.organisers.map((o) => (
+                  <Box key={o._id || o} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                    <Typography variant="body2">{o.name ? `${o.name} (${o.email})` : o}</Typography>
+                    {o._id && club.organisers.length > 1 && (
+                      <Button size="small" color="error" onClick={() => removeOrganiser(club, o)}>Remove</Button>
+                    )}
+                  </Box>
+                )) : <Typography variant="body2">None</Typography>}
                 {club.status === 'rejected' && <Alert severity="warning" sx={{ mt: 2 }}>{club.decision?.reason}</Alert>}
                 {club.status === 'suspended' && <Alert severity="error" sx={{ mt: 2 }}>{club.suspendReason}</Alert>}
                 <Box sx={{ display: 'flex', gap: 1, mt: 2, flexWrap: 'wrap' }}>
