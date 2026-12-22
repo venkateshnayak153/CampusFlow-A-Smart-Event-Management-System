@@ -1,7 +1,6 @@
 import crypto from 'crypto';
-import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { Poster } from '../models/Poster.js';
 import { Event } from '../models/Event.js';
 import { Club } from '../models/Club.js';
 import { EVENT_STATUS, ROLES, AUDIT_ACTIONS } from '../config/constants.js';
@@ -9,9 +8,6 @@ import { env } from '../config/env.js';
 import { auditService } from './audit.service.js';
 import { AppError } from '../errors/AppError.js';
 import { ERROR_CODES } from '../errors/errorCodes.js';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-export const POSTER_DIR = path.resolve(here, '../../uploads/posters');
 
 /** The file's own bytes decide its type; the browser-supplied mimetype is not trusted. */
 function sniff(buf) {
@@ -38,14 +34,13 @@ export const posterService = {
       throw new AppError(ERROR_CODES.INVALID_TRANSITION, 409, 'This event can no longer be changed.');
     }
 
-    await fs.mkdir(POSTER_DIR, { recursive: true });
     const name = `${event._id}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
-    await fs.writeFile(path.join(POSTER_DIR, name), file.buffer);
+    await Poster.create({ name, contentType: `image/${ext === 'jpg' ? 'jpeg' : ext}`, data: file.buffer });
 
     const previous = event.posterUrl && path.basename(event.posterUrl);
     event.posterUrl = `${env.PUBLIC_API_URL}/uploads/posters/${name}`;
     await event.save();
-    if (previous && previous !== name) await fs.rm(path.join(POSTER_DIR, previous), { force: true });
+    if (previous && previous !== name) await Poster.deleteOne({ name: previous });
 
     await auditService.log({
       actorType: 'user',

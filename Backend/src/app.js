@@ -1,5 +1,5 @@
 import express from 'express';
-import { POSTER_DIR } from './services/poster.service.js';
+import { Poster } from './models/Poster.js';
 import helmet from 'helmet';
 import cors from 'cors';
 import mongoSanitize from 'express-mongo-sanitize';
@@ -12,6 +12,8 @@ import apiRouter from './routes/index.js';
 import healthRoutes from './routes/health.routes.js';
 
 const app = express();
+// Behind Vercel's proxy: rate limits need the visitor's IP, not the proxy's
+if (process.env.VERCEL) app.set('trust proxy', 1);
 
 // Security and utility middleware chain
 app.use(requestIdMiddleware);
@@ -27,14 +29,17 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 app.use(mongoSanitize());
 
 // Uploaded posters are plain images that the frontend (another origin) shows in <img>
-app.use(
-  '/uploads/posters',
-  (req, res, next) => {
+app.get('/uploads/posters/:name', async (req, res, next) => {
+  try {
+    const poster = await Poster.findOne({ name: req.params.name });
+    if (!poster) return next();
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    next();
-  },
-  express.static(POSTER_DIR, { index: false, dotfiles: 'deny', maxAge: '1h' })
-);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.type(poster.contentType).send(poster.data);
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Root health check
 app.use(healthRoutes);

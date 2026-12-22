@@ -2,6 +2,7 @@ import { Router } from 'express';
 import healthRoutes from './health.routes.js';
 import authRoutes from './auth.routes.js';
 import otpRoutes from './otp.routes.js';
+import cronRoutes from './cron.routes.js';
 import clubRoutes from './club.routes.js';
 import venueRoutes from './venue.routes.js';
 import eventRoutes from './event.routes.js';
@@ -20,6 +21,7 @@ apiRouter.use(healthRoutes);
 // Feature modules
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/auth/otp', otpRoutes);
+apiRouter.use('/cron', cronRoutes);
 apiRouter.use('/users', userRoutes);
 apiRouter.use('/clubs', clubRoutes);
 apiRouter.use('/venues', venueRoutes);

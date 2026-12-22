@@ -53,6 +53,7 @@ export const env = {
   APP_BASE_URL: process.env.APP_BASE_URL || 'http://localhost:5173',
   ALLOWED_EMAIL_DOMAINS: allowedDomainsRaw.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
   CORS_ORIGINS: corsOriginsRaw.split(',').map((o) => o.trim()).filter(Boolean),
+  CRON_SECRET: process.env.CRON_SECRET || '',
   ENABLE_CRON: process.env.ENABLE_CRON !== 'false',
   FACULTY_REGISTRATION_KEY: registrationKey('FACULTY_REGISTRATION_KEY', 'FACULTY-KEY-2026'),
   ADMIN_REGISTRATION_KEY: registrationKey('ADMIN_REGISTRATION_KEY', 'ADMIN-KEY-2026')
