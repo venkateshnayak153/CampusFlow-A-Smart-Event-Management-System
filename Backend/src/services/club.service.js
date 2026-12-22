@@ -11,6 +11,7 @@ import {
   AUDIT_ACTIONS,
   ROLES
 } from '../config/constants.js';
+import { env } from '../config/env.js';
 import { auditService } from './audit.service.js';
 import { clockService } from './clock.service.js';
 import { notificationService } from './notification.service.js';
@@ -52,6 +53,46 @@ async function resolveUsers(emails, role, label) {
 }
 
 const asCoordinator = (u) => ({ name: u.name, email: u.email, verifiedAt: null });
+
+/** In-app notice and email for students who have just been made organisers. Never throws. */
+async function notifyNewOrganisers(club, students, assignedBy) {
+  if (!students.length) return;
+  const detail =
+    club.status === CLUB_STATUS.ACTIVE
+      ? 'You can now create and manage events for this club.'
+      : 'The club is waiting for administrator verification. You can create events once it is approved.';
+
+  await notificationService.notify(
+    students.map((s) => s._id),
+    {
+      type: 'club_status',
+      title: 'You were assigned to a club',
+      message: `${assignedBy.name} made you an organiser of ${club.name}. ${detail}`
+    }
+  );
+
+  for (const student of students) {
+    try {
+      await notifierService.sendEmail({
+        to: student.email,
+        subject: `You are now an organiser of ${club.name}`,
+        text: [
+          `Hello ${student.name},`,
+          '',
+          `${assignedBy.name} made you a student organiser of ${club.name}.`,
+          detail,
+          '',
+          `Sign in to CampusFlow to get started: ${env.APP_BASE_URL}/organiser/events`
+        ].join('\n'),
+        templateName: 'club_organiser_added',
+        entityType: 'club',
+        entityId: club._id
+      });
+    } catch {
+      // delivery failures are logged by the notifier
+    }
+  }
+}
 
 export const clubService = {
   /**
@@ -99,11 +140,7 @@ export const clubService = {
       meta
     });
 
-    await notificationService.notify(students.map((s) => s._id), {
-      type: 'club_status',
-      title: 'You were assigned to a club',
-      message: `${creator.name} made you an organiser of ${club.name}. It is waiting for administrator verification.`
-    });
+    await notifyNewOrganisers(club, students, creator);
     await notificationService.notifyAdmins({
       type: 'club_status',
       title: 'Club awaiting verification',
@@ -182,8 +219,10 @@ export const clubService = {
       }
       club.facultyCoordinators = faculty.map(asCoordinator);
     }
+    let newOrganisers = [];
     if (Array.isArray(updates.organiserEmails) && updates.organiserEmails.length) {
       const students = await resolveUsers(updates.organiserEmails, ROLES.STUDENT, 'student');
+      newOrganisers = students.filter((s) => !club.organisers.some((org) => sameId(org, s._id)));
       club.organisers = students.map((s) => s._id);
     }
 
@@ -207,6 +246,8 @@ export const clubService = {
       after: club.toObject(),
       meta
     });
+
+    await notifyNewOrganisers(club, newOrganisers, user);
 
     return club;
   },
@@ -273,6 +314,8 @@ export const clubService = {
       after: { addedUser: student._id },
       meta
     });
+
+    await notifyNewOrganisers(club, [student], user);
 
     return club;
   },
