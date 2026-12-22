@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Alert, Box, Button, Link as MuiLink, Typography } from '@mui/material'
 import AuthLayout from './AuthLayout.jsx'
 import RoleTabs from '../../components/auth/RoleTabs.jsx'
+import OtpStep from '../../components/auth/OtpStep.jsx'
 import FormInput from '../../components/common/FormInput.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useForm } from '../../hooks/useForm.js'
@@ -30,9 +31,25 @@ export default function RegisterPage() {
 function RegisterForm({ role }) {
   const navigate = useNavigate()
   const isStudent = role === 'student'
-  const { values, errors, setErrors, set } = useForm({ name: '', email: '', password: '', confirm: '', usn: '', department: '', year: '', secretKey: '' })
+  const { values, errors, setErrors, set } = useForm({ name: '', email: '', password: '', confirm: '', usn: '', department: '', year: '', secretKey: '', otp: '' })
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
+  const [sent, setSent] = useState(null) // { email, demoCode } once a code has been sent
+  const codeSent = sent?.email === values.email.trim() // editing the email asks for a new code
+
+  const sendCode = async () => {
+    const email = values.email.trim()
+    setBusy(true)
+    setFailure('')
+    try {
+      const result = await authApi.sendOtp(email)
+      setSent({ email, demoCode: result.demoCode })
+    } catch (err) {
+      setErrors(serverFieldErrors(err))
+      setFailure(err.message)
+    }
+    setBusy(false)
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -45,13 +62,15 @@ function RegisterForm({ role }) {
       department: (isStudent || role === 'faculty') && !values.department && 'Choose your department.',
       year: isStudent && !values.year && 'Choose your year.',
       secretKey: !isStudent && !values.secretKey.trim() && `Enter the ${role} secret key.`,
+      otp: codeSent && !/^\d{6}$/.test(values.otp.trim()) && 'Enter the 6-digit code.',
     })
     setErrors(found)
     if (Object.keys(found).length) return
+    if (!codeSent) return sendCode()
     setBusy(true)
     setFailure('')
     try {
-      const body = { name: values.name.trim(), email: values.email.trim(), password: values.password, role }
+      const body = { name: values.name.trim(), email: values.email.trim(), password: values.password, role, otp: values.otp.trim() }
       if (isStudent) Object.assign(body, { usn: values.usn.trim(), department: values.department, year: Number(values.year) })
       else {
         body.secretKey = values.secretKey.trim()
@@ -84,7 +103,8 @@ function RegisterForm({ role }) {
             </Box>
           )}
         </Box>
-        <Button type="submit" variant="contained" size="large" fullWidth disabled={busy} sx={{ mt: 3 }}>{busy ? 'Creating account…' : 'Register'}</Button>
+        {codeSent && <OtpStep email={sent.email} demoCode={sent.demoCode} onResend={sendCode} busy={busy} field={field} />}
+        <Button type="submit" variant="contained" size="large" fullWidth disabled={busy} sx={{ mt: 3 }}>{busy ? 'Please wait…' : codeSent ? 'Verify and register' : 'Send verification code'}</Button>
         <Typography align="center" sx={{ mt: 2 }}>Already registered? <MuiLink component={Link} to={`/login/${role}`}>Login</MuiLink></Typography>
     </Box>
   )

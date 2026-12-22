@@ -4,6 +4,7 @@ import { api, fetchAll } from './client.js'
 export const authApi = {
   login: (body) => api.post('/auth/login', body),
   register: (body) => api.post('/auth/register', body),
+  sendOtp: (email) => api.post('/auth/otp/send', { email }),
   me: () => api.get('/auth/me'),
   changePassword: (body) => api.post('/auth/change-password', body),
   resetPassword: (token, password) => api.post('/auth/reset-password', { token, password }, { anonymous: true }),

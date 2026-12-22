@@ -3,12 +3,13 @@
 import { loadDb, saveDb } from './db.js'
 import { DemoError, paginate } from './helpers.js'
 import { authRoutes } from './handlers/auth.js'
+import { otpRoutes } from './handlers/otp.js'
 import { eventRoutes } from './handlers/events.js'
 import { registrationRoutes } from './handlers/registrations.js'
 import { approvalRoutes } from './handlers/approvals.js'
 import { adminRoutes } from './handlers/admin.js'
 
-const routes = [...authRoutes, ...eventRoutes, ...registrationRoutes, ...approvalRoutes, ...adminRoutes]
+const routes = [...authRoutes, ...otpRoutes, ...eventRoutes, ...registrationRoutes, ...approvalRoutes, ...adminRoutes]
   .map(([spec, handler, options = {}]) => {
     const [method, path] = spec.split(' ')
     return { method, parts: path.split('/'), handler, options }

@@ -3,11 +3,12 @@ import { register, login, getMe, changePassword, updateMe, forgotPassword, reset
 import { validate } from '../middlewares/validate.js';
 import { authenticate } from '../middlewares/auth.js';
 import { authLimiter } from '../middlewares/rateLimiter.js';
+import { verifyOtp } from '../middlewares/verifyOtp.js';
 import { validateRegister, validateLogin, validateChangePassword, validateForgotPassword, validateResetPassword } from '../validations/auth.validation.js';
 
 const router = Router();
 
-router.post('/register', authLimiter, validate(validateRegister), register);
+router.post('/register', authLimiter, validate(validateRegister), verifyOtp, register);
 router.post('/login', authLimiter, validate(validateLogin), login);
 router.get('/me', authenticate, getMe);
 router.patch('/me', authenticate, updateMe);

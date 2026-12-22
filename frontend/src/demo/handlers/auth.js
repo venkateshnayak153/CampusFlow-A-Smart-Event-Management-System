@@ -1,6 +1,7 @@
 import { newId } from '../db.js'
 import { DEMO_REGISTRATION_KEYS } from '../accounts.js'
 import { audit, fail, publicUser, requireUser } from '../helpers.js'
+import { DEMO_OTP } from './otp.js'
 
 export const authRoutes = [
   ['POST /auth/login', ({ db, body }) => {
@@ -17,6 +18,7 @@ export const authRoutes = [
     if (!['student', 'faculty', 'admin'].includes(role)) fail(400, 'VALIDATION_ERROR', 'Role must be one of: student, faculty, admin')
     if (role !== 'student' && body.secretKey !== DEMO_REGISTRATION_KEYS[role]) fail(403, 'FORBIDDEN', 'Invalid secret key for this role.')
     const isStudent = role === 'student'
+    if (body.otp !== DEMO_OTP) fail(400, 'VALIDATION_ERROR', 'Incorrect code.')
     const user = { _id: newId(db), name: body.name, email, password: body.password, role, department: body.department, year: isStudent ? body.year : undefined, usn: isStudent ? body.usn : undefined, isActive: true, createdAt: new Date().toISOString() }
     db.users.push(user)
     audit(db, { user }, 'USER_REGISTERED', 'user', user._id)
