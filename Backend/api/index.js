@@ -1,4 +1,5 @@
 // Vercel entry point. Local development still uses ../index.js (npm run dev).
+import mongoose from 'mongoose';
 import { app } from '../src/app.js';
 import { connectDB } from '../src/config/db.js';
 import { Registration } from '../src/models/Registration.js';
@@ -7,6 +8,7 @@ import { logger } from '../src/utils/logger.js';
 let ready; // reused while the function instance stays warm
 
 function init() {
+  if (ready && mongoose.connection.readyState === 0) ready = undefined; // reconnect after a drop
   ready ??= connectDB()
     .then(() => Registration.syncIndexes().catch((err) => logger.warn({ err }, 'Could not sync Registration indexes')))
     .catch((err) => {
